@@ -840,19 +840,21 @@ WebRTC.Media = (function () {
 	}
 
 	session.generateStreamID = function (LLL = 7) {
-		var text = "";
 		var possible = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
-		for (var i = 0; i < LLL; i++) {
-			text += possible.charAt(Math.floor(Math.random() * possible.length));
-		}
-		try {
-			text = text.replace(/AD/g, "vDAv"); // avoiding adblockers
-			text = text.replace(/Ad/g, "vdAv");
-			text = text.replace(/ad/g, "vdav");
-			text = text.replace(/aD/g, "vDav");
-		} catch (e) {
-			errorlog(e);
-		}
+		var bytes = new Uint8Array(32);
+		var limit = 256 - (256 % possible.length); // Equal odds for every character.
+		var text;
+		do {
+			text = "";
+			while (text.length < LLL) {
+				crypto.getRandomValues(bytes);
+				for (var i = 0; i < bytes.length && text.length < LLL; i++) {
+					if (bytes[i] < limit) {
+						text += possible.charAt(bytes[i] % possible.length);
+					}
+				}
+			}
+		} while (/ad/i.test(text)); // Avoid ad blockers without lengthening the ID.
 
 		log(text);
 		return text;
@@ -1332,6 +1334,7 @@ WebRTC.Media = (function () {
 	session.mirrorOutput = false;
 	session.flipOutput = false;
 	session.minimumRoomBitrate = false;
+	session.weightedRoomBitrate = true;
 	session.msg = [];
 	session.hidehome = false;
 	session.meshcast = false;
@@ -3400,7 +3403,7 @@ WebRTC.Media = (function () {
 		var msg = {};
 		msg.bitrate = bandwidth;
 
-		if (optimizeAudio === null) {
+		if (optimizeAudio === null || session.rpcs[UUID].lockedAudioBitrate) {
 			// skip audio
 		} else if (optimizeAudio) {
 			if (bandwidth === 0) {
@@ -6986,7 +6989,10 @@ WebRTC.Media = (function () {
 				peer.volumeRevision = (peer.volumeRevision || 0) + 1;
 				message.volumeRevision = peer.volumeRevision;
 			}
-			if (field === "screenStopped" && session.whipoutScreenSettings) message.screenStarted = session.whipoutScreenSettings.started;
+			if (field === "screenStopped") {
+				if (session.whipoutScreenSettings) message.screenStarted = session.whipoutScreenSettings.started;
+				if (data.screenStopped === true && data.primaryScreenShareActive === true) message.primaryScreenShareActive = true;
+			}
 			if (field === "hangup" && data.block) message.block = true;
 			if (group === "pcs") {
 				if (session.sendMessage(message, UUID) || session.sendRequest(message, UUID)) return true;
@@ -7413,6 +7419,7 @@ WebRTC.Media = (function () {
 
 	session.newMainDirectorSetup = function () {
 		log("session.newMainDirectorSetup");
+		if (session.sessionLogTranscript && session.director) syncDirectorTranscript();
 		if (session.directorUUID in session.pcs) {
 			if (session.pcs[session.directorUUID].stats && session.pcs[session.directorUUID].stats.info) {
 				session.pcs[session.directorUUID].stats.info.director = true;
@@ -7879,7 +7886,10 @@ WebRTC.Media = (function () {
 				var data = { session: msg.session };
 				data[field] = message[field];
 				if (field === "volume" && ("volumeRevision" in message)) data.volumeRevision = message.volumeRevision;
-				if (field === "screenStopped") data.screenStarted = message.screenStarted;
+				if (field === "screenStopped") {
+					data.screenStarted = message.screenStarted;
+					if (message.screenStopped === true && message.primaryScreenShareActive === true) data.primaryScreenShareActive = true;
+				}
 				if (field === "hangup" && message.block === true) data.block = true;
 				if (group === "pcs") return session.processPCSOnMessage(data, UUID);
 				return session.processRPCSOnMessage(data, UUID);
@@ -8152,6 +8162,7 @@ WebRTC.Media = (function () {
 					//	msg1.request = "claim";
 					//	session.sendMsg(msg1);
 					//}
+					if (session.director && session.sessionLogTranscript) syncDirectorTranscript();
 					session.alreadyJoinedMembers = msg.list;
 					session.listPromise.resolve(msg.list); // used for rooms  -- this is being de-salted on its own
 					// Only a successful room listing starts data-only publishing; denied joins also resolve listPromise.
@@ -8480,6 +8491,7 @@ WebRTC.Media = (function () {
 									}
 								}
 								session.directorState = false;
+								if (session.sessionLogTranscript && session.director) syncDirectorTranscript();
 								pokeAPI("director", false);
 								pokeIframeAPI("director", false);
 								try {
@@ -8889,6 +8901,7 @@ WebRTC.Media = (function () {
 					}
 					if (msg.rejected === "requestCoDirector") {
 						session.directorState = false;
+						if (session.sessionLogTranscript && session.director) syncDirectorTranscript();
 						if (!session.cleanOutput) {
 							warnUser(getTranslation("director-denied"));
 							//getById("head4").innerHTML = getTranslation("not-the-director");
@@ -9292,6 +9305,9 @@ WebRTC.Media = (function () {
 
 				if ("transcript" in msg) {
 					log(msg);
+					if (session.sessionLogTranscript && session.director && msg.isFinal && typeof msg.transcript === "string") {
+						appendDirectorTranscript(session.rpcs[UUID].label || "Unknown", msg.transcript);
+					}
 					if (session.closedCaptions) {
 						updateClosedCaptions(msg, session.rpcs[UUID].label, UUID);
 					}
@@ -9319,15 +9335,30 @@ WebRTC.Media = (function () {
 						var audioPanel = document.getElementById("audioCompressorModal");
 						if (audioPanel && audioPanel.dataset.processor === "gate" && audioPanel.dataset.UUID === UUID) audioPanel.updateGateMeter(msg.audioGateMeter);
 					}
-					if ("audioOptions" in msg) {
+					if ("audioOptions" in msg && !Array.isArray(msg.microphoneDevices)) {
 						updateDirectorsAudio(msg.audioOptions, UUID);
 					}
-					if ("mediaDevices" in msg) {
-						gotDevicesRemote(msg.mediaDevices, UUID);
+					if (Array.isArray(msg.microphoneDevices)) {
+						var micSelect = document.getElementById("remoteAudioSelect_" + UUID);
+						var audioPanel = document.querySelector("#container_" + UUID + " .advancedAudioSettings:not(.hidden)");
+						if (audioPanel) {
+							if (Array.isArray(msg.audioOptions)) {
+								updateDirectorsAudio(msg.audioOptions, UUID);
+							} else if (msg.microphoneTrackIds) {
+								for (var control of audioPanel.querySelectorAll("[data-microphone]")) {
+									var trackId = msg.microphoneTrackIds[control.dataset.microphone];
+									if (typeof trackId === "string") { control.dataset.deviceId = trackId; }
+								}
+							}
+							if (micSelect) { updateRemoteMicrophoneSelect(micSelect, msg.microphoneDevices, UUID, msg.activeMicrophones, true); }
+						}
+					}
+					if (Array.isArray(msg.mediaDevices)) {
+						gotDevicesRemote(msg.mediaDevices, UUID, msg.activeMicrophones);
 						if (isIFrame && session.iframeMediaDeviceRequests && session.iframeMediaDeviceRequests[UUID]) {
 							try {
 								var iframeDeviceRequest = session.iframeMediaDeviceRequests[UUID];
-								iframeDeviceRequest.devices = msg.mediaDevices || [];
+								iframeDeviceRequest.devices = msg.mediaDevices;
 								if (iframeDeviceRequest.settleTimer) {
 									clearTimeout(iframeDeviceRequest.settleTimer);
 								}
@@ -9382,6 +9413,12 @@ WebRTC.Media = (function () {
 						}
 					}
 					if ("mediaDeviceChange" in msg) {
+						var change = msg.mediaDeviceChange;
+						if (change && change.kind === "microphone" && change.ok === false && change.error !== "Guest rejected microphone change" &&
+							document.getElementById("requestAudioDevice_" + UUID) &&
+							!(isIFrame && session.iframeMediaDeviceChangeRequests && session.iframeMediaDeviceChangeRequests[UUID + ":microphone"])) {
+							warnUser(String(change.error || "Microphone change failed"), 4000);
+						}
 						if (isIFrame && session.iframeMediaDeviceChangeRequests && msg.mediaDeviceChange && msg.mediaDeviceChange.kind) {
 							try {
 								var mediaDeviceChangeKey = UUID + ":" + msg.mediaDeviceChange.kind;
@@ -10096,8 +10133,15 @@ WebRTC.Media = (function () {
 						// only allow the main director to adjust these settings
 
 						if ("totalRoomBitrate" in msg.directorSettings) {
+							var previousRoomBitrate = session.totalRoomBitrate;
 							session.totalRoomBitrate = parseInt(msg.directorSettings.totalRoomBitrate) || 0;
 							session.totalRoomBitrate_userSet = true;
+							if (session.director) {
+								updateRoomBitrateControls();
+								if (session.totalRoomBitrate !== previousRoomBitrate) {
+									pokeIframeAPI("total-room-bitrate", session.totalRoomBitrate);
+								}
+							}
 							mustUpdateMixer = true;
 						}
 						if (msg.directorSettings.soloVideo) {
@@ -10580,10 +10624,10 @@ WebRTC.Media = (function () {
 					}
 					if ("screenStopped" in msg) {
 						if (msg.screenStopped) {
-							// Reset screenshare flags so layouts don't keep treating this as active
+							// Older publishers only report that the separate screen stopped.
 							try {
 								if (UUID in session.rpcs) {
-									session.rpcs[UUID].screenShareState = false;
+									session.rpcs[UUID].screenShareState = msg.primaryScreenShareActive === true;
 								}
 								if (UUID + "_screen" in session.rpcs) {
 									session.rpcs[UUID + "_screen"].screenShareState = false;
@@ -10591,7 +10635,7 @@ WebRTC.Media = (function () {
 							} catch (e) {
 								errorlog(e);
 							}
-							stopScreenWhep(UUID);
+							stopScreenWhep(UUID, msg.primaryScreenShareActive === true);
 						} else {
 							try {
 								if (UUID in session.rpcs) {
@@ -10614,7 +10658,7 @@ WebRTC.Media = (function () {
 					try {
 						if (session.rpcs && session.rpcs[UUID + "_screen"]) {
 							screenRPC = session.rpcs[UUID + "_screen"];
-							if (screenRPC.streamSrc) {
+							if (!screenRPC.virtualHangup && screenRPC.streamSrc) {
 								hasActiveScreenTracks = screenRPC.streamSrc.getVideoTracks().some(trk => trk.readyState === "live");
 							}
 						}
@@ -13161,6 +13205,13 @@ WebRTC.Media = (function () {
 					}
 				}
 
+				if ("requestRoomBitrate" in msg) {
+					if (session.directorState === true && (!session.directorUUID || session.directorUUID === session.UUID) && session.pcs[UUID] && session.pcs[UUID].coDirector === true) {
+						changeTRB(msg.requestRoomBitrate);
+					}
+					return;
+				}
+
 				if ("migrate" in msg && "roomid" in msg) {
 					log("Someone is trying to transfer a guest");
 					if (session.codirector_transfer) {
@@ -14472,10 +14523,15 @@ WebRTC.Media = (function () {
 						}
 					}
 
+					if (typeof msg.getMicrophoneUpdates === "boolean" && session.pcs[UUID]) {
+						session.pcs[UUID].requestedMicrophoneUpdates = msg.getMicrophoneUpdates;
+						if (!msg.getMicrophoneUpdates) { session.pcs[UUID].requestedAudioSettings = false; }
+					}
 					if ("getAudioSettings" in msg) {
+						if (session.pcs[UUID]) { session.pcs[UUID].requestedAudioSettings = true; }
 						var data = {};
 						data.UUID = UUID;
-						data.audioOptions = listAudioSettingsPrep();
+						data.audioOptions = listAudioSettingsPrep(UUID);
 						sendMediaDevices(data.UUID);
 						session.sendMessage(data, data.UUID);
 					}
@@ -14492,7 +14548,7 @@ WebRTC.Media = (function () {
 					}
 
 					if ("changeMicrophone" in msg) {
-						changeAudioDeviceById(msg.changeMicrophone, UUID);
+						changeAudioDeviceById(msg.changeMicrophone, UUID, msg.microphoneEnabled);
 					}
 
 					if ("refreshMicrophone" in msg) {
@@ -15099,7 +15155,7 @@ WebRTC.Media = (function () {
 										try {
 											var data = {};
 											data.UUID = coUUID;
-											data.audioOptions = listAudioSettingsPrep();
+											data.audioOptions = listAudioSettingsPrep(coUUID);
 											sendMediaDevices(data.UUID);
 											session.sendMessage(data, data.UUID);
 										} catch (e) { }
@@ -26100,7 +26156,7 @@ function maybeStartScreenWhep(UUID) {
 	}
 }
 
-function stopScreenWhep(UUID) {
+function stopScreenWhep(UUID, primaryScreenShareActive = false) {
 	try {
 		const targetUUID = UUID + "_screen";
 		const screenRPC = session.rpcs && session.rpcs[targetUUID] ? session.rpcs[targetUUID] : null;
@@ -26121,7 +26177,7 @@ function stopScreenWhep(UUID) {
 		delete screenRPC.pendingWhepStarted;
 		try {
 			if (session.rpcs[UUID]) {
-				session.rpcs[UUID].screenShareState = false;
+				session.rpcs[UUID].screenShareState = primaryScreenShareActive;
 			}
 		} catch (e) {
 			errorlog(e);

@@ -3084,6 +3084,13 @@ async function main() {
 		session.sessionLog = true;
 	}
 
+	try {
+		var transcriptCleanup = localStorage.getItem("vdoTranscriptCleanup");
+		if (transcriptCleanup && Number(transcriptCleanup) <= Date.now()) {
+			loadScript("./transcript-recovery.js?v=1").then(function () { return pruneDirectorTranscripts(); }).catch(warnlog);
+		}
+	} catch (e) { }
+
 	if (urlParams.has("sessionlogtranscript") || urlParams.has("slogtranscript") || urlParams.has("slogt")) {
 		session.sessionLogTranscript = true;
 	}
@@ -4360,6 +4367,11 @@ async function main() {
 		session.minimumRoomBitrate = parseInt(session.minimumRoomBitrate) || false;
 	}
 
+	// &weightedroombitrate gives larger camera tiles a larger share of this guest's existing video budget.
+	if (urlParams.has("weightedroombitrate")) {
+		session.weightedRoomBitrate = !["0", "false", "off", "no"].includes(urlParams.get("weightedroombitrate").toLowerCase());
+	}
+
 	if (urlParams.has("remote") || urlParams.has("rem")) {
 		log("remote ENABLED");
 		session.remote = urlParams.get("remote") || urlParams.get("rem") || true;
@@ -4841,6 +4853,7 @@ async function main() {
 		if (session.audioDevice === null) {
 			session.audioDevice = "1";
 		} else if (session.audioDevice) {
+			if (session.audioDevice.includes(",")) { session.audioDeviceList = session.audioDevice; }
 			session.audioDevice = normalizeDeviceLabel(session.audioDevice);
 		}
 
@@ -4861,7 +4874,7 @@ async function main() {
 		} else if (session.audioDevice == "ndi") {
 			session.audioDevice = ["line_newtek_ndi_audio"];
 		} else {
-			session.audioDevice = session.audioDevice.split(",");
+			session.audioDevice = [session.audioDevice];
 		}
 
 		getById("headphonesDiv").classList.add("hidden");
@@ -8046,19 +8059,6 @@ async function main() {
 	}
 
 	if (session.roomid !== false) {
-		if (!session.cleanOutput) {
-			if (session.roomid === "test") {
-				if (session.password === session.defaultPassword) {
-					window.focus();
-					var testRoomResponse = confirm(getTranslation("room-test-not-good"));
-					if (testRoomResponse == false) {
-						hangup();
-						throw new Error("User requested to not enter room 'room'.");
-					}
-				}
-			}
-		}
-
 		if (session.audioDevice === false && session.outputDevice === false) {
 			getById("headphonesDiv2").classList.remove("hidden");
 			getById("headphonesDiv").classList.remove("hidden");
@@ -8731,6 +8731,9 @@ async function main() {
 					ret = publishScreen();
 				} else if (e.data.function === "targetGuest") {
 					ret = targetGuest(e.data.target, e.data.action, e.data.value, ("value2" in e.data) ? e.data.value2 : null);
+					if (e.data.action === "getCameraOperatorSettings" || e.data.action === "setCameraConstraint" || e.data.action === "screenshare") {
+						var handledCommandResult = ret;
+					}
 				} else if (e.data.function === "getGuestMediaDevices") {
 					var guestTarget = resolveIframeGuestTarget(e.data);
 					if (!guestTarget) {
@@ -8940,7 +8943,7 @@ async function main() {
 						);
 					}
 					return;
-				} else if (e.data.function === "commands" && e.data.action && Commands[e.data.action]) {
+				} else if (e.data.function === "commands" && e.data.action && e.data.action !== "screenshare" && Commands[e.data.action]) {
 					ret = Commands[e.data.action](e.data.value, ("value2" in e.data) ? e.data.value2 : null);
 				} else if (e.data.function === "routeMessage") {
 					try {
@@ -10219,7 +10222,8 @@ async function main() {
 		if ("action" in e.data && e.data.action != "null") {
 			///////////////  reuse the Companion API
 			try {
-				var resp = await processMessage(e.data); // reuse the companion API
+				// Reuse a targeted request already dispatched by the iframe function above.
+				var resp = handledCommandResult ? await handledCommandResult : await processMessage(e.data);
 				if (resp !== null) {
 					if (typeof e.data.cib !== "undefined") {
 						if (resp && typeof resp === "object" && !Array.isArray(resp)) {
@@ -10539,7 +10543,9 @@ async function main() {
 				visAudioTimeout = setTimeout(function () {
 					resetupAudioOut();
 					activatedPreview = false;
-					grabAudio("#audioSource3");
+					// Reopen microphones without stopping audio captured with the screen.
+					var screenAudio = screenShareAudioTrack && getPrimaryScreenTrack() ? screenShareAudioTrack.id : null;
+					grabAudio("#audioSource3", screenAudio);
 				}, 500);
 			}
 		}

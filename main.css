@@ -516,7 +516,8 @@ body.whitetheme {
 	background-color: #ffffff !important;
 }
 
-.whitetheme .directorBlock button:hover {
+.whitetheme .directorBlock button:hover,
+.whitetheme #saveTranscriptButton:hover {
 	background-color: #3b3b3b;
 }
 
@@ -3280,6 +3281,24 @@ span[data-action-type="stats-graphs-details-container"]>span{
 	max-width: calc(100vw - 32px);
 	box-sizing: border-box;
 }
+#roomIDWarning {
+	width: 480px;
+	max-width: 87%;
+	margin: 16px auto 6px;
+	color: #ad2433;
+	font-size: 1.05em;
+	text-align: start;
+}
+.darktheme #roomIDWarning {
+	color: #ff9c9c;
+}
+#roomIDWarning + button {
+	margin: 20px auto;
+}
+#roomIDWarning:not(.hidden) + button {
+	margin-top: 0;
+}
+
 #container-5 .fileshare-warning {
 	margin-top: 18px;
 	margin-bottom: 0;
@@ -4966,7 +4985,8 @@ label {
 .directorBlock:nth-child(4) {
 	background-color: var(--red-accent);
 }
-.directorBlock button {
+.directorBlock button,
+#saveTranscriptButton {
 	margin: 10px;
 	box-shadow: unset;
 	border:0;
@@ -4976,6 +4996,16 @@ label {
 	background-color: #2a2a2a;
 	color:white;
 	max-width:25%;
+}
+#saveTranscriptButton {
+	margin: 0 10px;
+	max-width: 100%;
+}
+@media (max-width: 800px) {
+	#saveTranscriptButton:not(.hidden) + #help_directors_room {
+		float: none !important;
+		display: block;
+	}
 }
 .directorBlock button i {
 	margin-right: 5px;
@@ -7724,9 +7754,34 @@ body.darktheme ul#roomnotes {
 	border-color: rgba(255,255,255,.18);
 	color: var(--discord-text);
 }
-.randomRoomName{
-	position: absolute;
+#container-1 form {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) max-content;
+	max-width: 468px;
+	align-items: center;
+}
+.randomRoomName {
+	justify-self: start;
 	margin: 3px;
+}
+#securityLevelRoom {
+	grid-column: 1 / -1;
+}
+@media (max-width: 640px) {
+	#container-1 .section table {
+		display: table;
+		width: 100%;
+		table-layout: fixed;
+		margin: 10px 0 0;
+		padding: 0 8px;
+	}
+	#container-1 th.labelSmall {
+		display: table-cell;
+		width: 26px;
+	}
+	#container-1 .section {
+		overflow-wrap: break-word;
+	}
 }
 .randomRoomName:active{
 	animation: shake 0.2s; 
@@ -8082,6 +8137,8 @@ body.darktheme ul#roomnotes {
 	content: "\f086"; }
 .la-caret-right:before {
 	content: "\f0da"; }
+.la-download:before {
+	content: "\f019"; }
 .la-copy:before {
 	content: "\f0c5"; }
 .la-tools:before {

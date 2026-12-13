@@ -61,6 +61,8 @@ var PPTKeyPressed = false;
 var translation = false;
 
 var miscTranslations = {
+	"add-microphone": "Add microphone",
+	"remove-microphone": "Remove microphone",
 	"audio-eq-panel": "Equalizer",
 	"audio-eq-settings": "Equalizer settings",
 	"audio-eq-curve-note": "Drag up or down to adjust each band. Frequencies and bandwidth are fixed.",
@@ -129,7 +131,6 @@ var miscTranslations = {
 	"streamid-already-published-obvious": "The stream ID you are publishing to is already in use.\n\nPlease consider using a password or a more varied/unique stream ID to avoid this issue.\n\nYou will now be disconnected.",
 	"director": "Director",
 	"unknown-user": "Unknown User",
-	"room-test-not-good": "The room name 'test' is very commonly used and may not be secure.\n\nAre you sure you wish to proceed?",
 	"load-previous-session": "Would you like to load your previous session's settings?",
 	"enter-password": "Please enter the password below: \n\n(Note: Passwords are case-sensitive and you will not be alerted if it is incorrect.)",
 	"enter-password-2": "Please enter the password below: \n\n(Note: Passwords are case-sensitive.)",
@@ -204,7 +205,9 @@ var miscTranslations = {
 	"confirm-reload-user": "Are you sure you wish to reload this user's browser?",
 	"webrtc-is-blocked": "⚠ This browser has either blocked WebRTC or does not support it.\n\nThis site will not work without it.\n\nDisable any browser extensions or privacy settings that may be blocking WebRTC, or try a different browser.",
 	"not-clean-session": "Video effects or canvas rendering failed.\n\nCheck to ensure any remotely hosted images are cross-origin allowed.",
-	"ios-no-screen-share": "Sorry, but your iOS browser does not support screen-sharing.\n\nPlease see <a href='https://docs.vdo.ninja/guides/screen-share-your-iphone-ipad' target='_blank'>this guide</a> for an alternative method to do so.",
+	"ios-no-screen-share": "Sorry, but your iOS browser does not support screen-sharing.\n\nPlease see <a href='https://docs.vdo.ninja/guides/screen-share-your-iphone-ipad#other-options' target='_blank'>this guide</a> for an alternative method to do so.",
+	"ios-screen-share-options": "This browser can't share your screen.\n\nUse the <a href='https://apps.apple.com/app/id1607609685' target='_blank' rel='noopener'>VDO.Ninja app</a>. You can also use Safari on iOS or iPadOS 27 or later.",
+	"android-no-screen-share": "This browser can't share your screen.\n\nUse the <a href='https://play.google.com/store/apps/details?id=flutter.vdo.ninja' target='_blank' rel='noopener'>VDO.Ninja app</a>.",
 	"mobile-no-screen-share": "Sorry, your mobile browser does not support screen-sharing.\n\nThe <a href='https://docs.vdo.ninja/getting-started/native-mobile-app-versions' target='_blank'>The native apps</a> do offer basic support for it though.",
 	"no-screen-share-supported": "Sorry, your browser does not support screen-sharing.\n\nPlease use the desktop versions of Firefox or Chrome instead.",
 	"no-screen-share-supported-firefox": "Sorry, your browser does not support screen-sharing.\n\nYour Firefox settings may be configured to block it or you've accessed the site insecurely.",
@@ -3128,19 +3131,25 @@ var checkStrength = function (string) {
 };
 
 var checkStrengthRoom = function () {
-	var result1 = checkStrength(getById("videoname1").value);
-	var result2 = getById("passwordRoom").value.length;
-	var target = getById("securityLevelRoom");
-	target.style.display = "block";
-	if (result1) {
-		if (result2) {
-			target.innerHTML = "<span style='color:green'>" + getTranslation("share-with-trusted") + "</span>";
-		} else {
-			target.innerHTML = "<span style='color:#e67202;'>" + getTranslation("pass-recommended") + "</span>";
+	var roomname = getById("videoname1").value.trim();
+	var passwordInput = getById("passwordRoom");
+	var password = passwordInput.value.trim();
+	var hasPassword = password && password !== "0" && password !== "false" && password !== "off";
+	var showWarning = roomname === "test" && !hasPassword;
+	getById("roomIDWarning").classList.toggle("hidden", !showWarning);
+
+	var hint = getById("securityLevelRoom");
+	hint.textContent = "";
+	if (roomname) {
+		if (/[^\w ]/.test(roomname)) {
+			hint.innerHTML = "<span data-translate='allowed-chars'>" + getTranslation("allowed-chars") + "</span>: <i>A-Z, a-z, 0-9, _</i>";
+		} else if (!hasPassword && !passwordInput.disabled) {
+			hint.innerHTML = "<span data-translate='pass-recommended' style='color:#e67202;'>" + getTranslation("pass-recommended") + "</span>";
+		} else if (hasPassword && checkStrength(roomname)) {
+			hint.innerHTML = "<span data-translate='share-with-trusted' style='color:green'>" + getTranslation("share-with-trusted") + "</span>";
 		}
-	} else {
-		target.innerHTML = "<span style='color:red'>" + getTranslation("insecure-room-name") + "</span> " + getTranslation("allowed-chars") + ": <i>A-Z, a-z, 0-9, _</i>";
 	}
+	hint.style.display = hint.textContent ? "block" : "none";
 };
 
 var emojiShortCodes = {
@@ -5189,6 +5198,7 @@ window.onpopstate = function () {
 
 var miniPerformerX = null;
 var miniPerformerY = null;
+var miniPerformerW = null; // width the user dragged the mini preview to, in percent
 function makeMiniDraggableElement(elmnt) {
 	if (session.disableMouseEvents) {
 		return;
@@ -5246,18 +5256,18 @@ function makeMiniDraggableElement(elmnt) {
 			}
 
 			var topDrag = elmnt.offsetTop - pos2;
-			if (topDrag > -3 + (window.innerHeight - elmnt.clientHeight)) {
-				topDrag = -3 + (window.innerHeight - elmnt.clientHeight);
+			if (topDrag > -3 + (window.innerHeight - elmnt.offsetHeight)) {
+				topDrag = -3 + (window.innerHeight - elmnt.offsetHeight);
 			}
 
 			miniPerformerY = topDrag;
 			miniPerformerX = elmnt.offsetLeft - pos1;
 
-			if (miniPerformerY > window.innerHeight - elmnt.clientHeight) {
-				miniPerformerY = window.innerHeight - elmnt.clientHeight;
+			if (miniPerformerY > window.innerHeight - elmnt.offsetHeight) {
+				miniPerformerY = window.innerHeight - elmnt.offsetHeight;
 			}
-			if (miniPerformerX > window.innerWidth - elmnt.clientWidth) {
-				miniPerformerX = window.innerWidth - elmnt.clientWidth;
+			if (miniPerformerX > window.innerWidth - elmnt.offsetWidth) {
+				miniPerformerX = window.innerWidth - elmnt.offsetWidth;
 			}
 
 			miniPerformerX = (100 * miniPerformerX) / window.innerWidth;
@@ -5368,8 +5378,241 @@ function makeMiniDraggableElement(elmnt) {
 		}
 	}
 
+	// Edges and corners: drag them to resize the mini preview. It keeps its shape and stays on screen.
+	var resizing = {}; // values captured when a resize starts
+
+	function resizeMouseUp() {
+		resizing.doc.onmouseup = resizing.stashonmouseup;
+		resizing.doc.onmousemove = resizing.stashonmousemove;
+	}
+
+	function resizeMouseMove(e) {
+		try {
+			e = e || window.event;
+			if ("buttons" in e && e.buttons !== 1) {
+				resizeMouseUp();
+				return;
+			}
+			e.preventDefault();
+			e.stopPropagation();
+
+			var box = elmnt;
+			if (!box.parentNode) {
+				// The mixer rebuilds the preview on every update; carry on with the one now on screen.
+				box = resizing.doc.getElementById("minipreview");
+				if (!box) {
+					resizeMouseUp();
+					return;
+				}
+			}
+
+			// Follow whichever way the pointer has moved furthest.
+			var moveX = (e.clientX - resizing.x) * resizing.dirX;
+			var moveY = (e.clientY - resizing.y) * resizing.dirY * resizing.shape;
+			var width = resizing.width + moveX;
+			if (Math.abs(moveY) > Math.abs(moveX)) {
+				width = resizing.width + moveY;
+			}
+			if (width > resizing.maxWidth) {
+				width = resizing.maxWidth;
+			}
+			if (width < 48) {
+				width = 48;
+			}
+			var height = (width - resizing.border) / resizing.shape + resizing.border;
+
+			// The side opposite the one being dragged stays where it is.
+			var left = resizing.left;
+			if (resizing.dirX === -1) {
+				left = resizing.left + resizing.width - width;
+			}
+			var top = resizing.top;
+			if (resizing.dirY === -1) {
+				top = resizing.top + resizing.height - height;
+			}
+
+			// Slide it back in if it would leave the visible area.
+			if (left + width > resizing.parentWidth) {
+				left = resizing.parentWidth - width;
+			}
+			if (left < 0) {
+				left = 0;
+			}
+			if (top + height > resizing.parentHeight) {
+				top = resizing.parentHeight - height;
+			}
+			if (top < 0) {
+				top = 0;
+			}
+
+			miniPerformerW = (100 * width) / resizing.parentWidth;
+			miniPerformerX = (100 * left) / resizing.parentWidth;
+			miniPerformerY = (100 * top) / resizing.parentHeight;
+			box.style.width = miniPerformerW + "%";
+			box.style.right = "unset";
+			box.style.left = miniPerformerX + "%";
+			box.style.top = miniPerformerY + "%";
+		} catch (e) {
+			errorlog(e);
+		}
+	}
+
+	function resizeMouseDown(e, dirX, dirY) {
+		e = e || window.event;
+		if (session.infocus || e.button !== 0) {
+			return; // leave it to the normal preview handling
+		}
+		if (session.videoElement && session.videoElement.rotated) {
+			return; // a rotated preview is sized another way by applyMirror
+		}
+		var parent = elmnt.offsetParent;
+		if (!parent || !parent.clientWidth || !parent.clientHeight) {
+			return;
+		}
+		var border = elmnt.offsetWidth - elmnt.clientWidth;
+		var insideWidth = elmnt.offsetWidth - border;
+		var insideHeight = elmnt.offsetHeight - border;
+		if (insideWidth <= 0 || insideHeight <= 0) {
+			return;
+		}
+		e.preventDefault();
+		e.stopPropagation(); // this is not a drag or a click on the preview
+
+		resizing.dirX = dirX; // -1 when the left side is being dragged, 1 for the right
+		resizing.dirY = dirY; // -1 for the top, 1 for the bottom
+		resizing.x = e.clientX;
+		resizing.y = e.clientY;
+		resizing.width = elmnt.offsetWidth;
+		resizing.height = elmnt.offsetHeight;
+		resizing.left = elmnt.offsetLeft;
+		resizing.top = elmnt.offsetTop;
+		resizing.parentWidth = parent.clientWidth;
+		resizing.parentHeight = parent.clientHeight;
+		resizing.border = border;
+		resizing.shape = insideWidth / insideHeight;
+
+		// The largest size that still fits the visible area.
+		var maxHeight = parent.clientHeight;
+		var ownMaxHeight = parseFloat(elmnt.style.maxHeight); // the mixer caps the preview at the play area's height
+		if (ownMaxHeight && ownMaxHeight < maxHeight) {
+			maxHeight = ownMaxHeight;
+		}
+		resizing.maxWidth = (maxHeight - border) * resizing.shape + border;
+		if (resizing.maxWidth > parent.clientWidth) {
+			resizing.maxWidth = parent.clientWidth;
+		}
+		// The preview video is not upscaled, so a wider box would only leave a gap beside it.
+		var video = elmnt.querySelector("video");
+		if (video && video.videoWidth) {
+			if (video.videoWidth + border < resizing.maxWidth) {
+				resizing.maxWidth = video.videoWidth + border;
+			}
+		}
+
+		resizing.doc = elmnt.ownerDocument; // the pop-out window has its own document
+		resizing.stashonmouseup = resizing.doc.onmouseup; // same hand-off as the drag below
+		resizing.stashonmousemove = resizing.doc.onmousemove;
+		resizing.doc.onmouseup = resizeMouseUp;
+		resizing.doc.onmousemove = resizeMouseMove;
+	}
+
+	function addResizeGrip(dirX, dirY, cursor) {
+		var grip = document.createElement("div");
+		grip.style.position = "absolute";
+		grip.style.cursor = cursor;
+		grip.style.zIndex = "5";
+		grip.style.width = "8px";
+		grip.style.height = "8px";
+		if (dirX !== 0 && dirY !== 0) {
+			// corners sit above the side strips
+			grip.style.width = "14px";
+			grip.style.height = "14px";
+			grip.style.zIndex = "6";
+		}
+		// -2px so the grip also covers the preview's own border
+		if (dirX === 0) {
+			grip.style.left = "0";
+			grip.style.width = "100%";
+		} else if (dirX === -1) {
+			grip.style.left = "-2px";
+		} else {
+			grip.style.right = "-2px";
+		}
+		if (dirY === 0) {
+			grip.style.top = "0";
+			grip.style.height = "100%";
+		} else if (dirY === -1) {
+			grip.style.top = "-2px";
+		} else {
+			grip.style.bottom = "-2px";
+		}
+		grip.onmousedown = function (e) {
+			resizeMouseDown(e, dirX, dirY);
+		};
+		elmnt.appendChild(grip);
+	}
+
+	addResizeGrip(-1, 0, "ew-resize");
+	addResizeGrip(1, 0, "ew-resize");
+	addResizeGrip(0, -1, "ns-resize");
+	addResizeGrip(0, 1, "ns-resize");
+	addResizeGrip(-1, -1, "nwse-resize");
+	addResizeGrip(1, 1, "nwse-resize");
+	addResizeGrip(1, -1, "nesw-resize");
+	addResizeGrip(-1, 1, "nesw-resize");
+
 	elmnt.onmousedown = dragMouseDown;
 	elmnt.ontouchstart = dragMouseDown;
+}
+
+// The height of a resized mini preview follows its width, so it is re-fitted whenever the mixer lays it out.
+// Only what is shown changes; the size and place the user chose are kept for when the window grows again.
+function keepMiniPreviewOnScreen(elmnt) {
+	var parent = elmnt.offsetParent;
+	var video = elmnt.querySelector("video");
+	if (!parent || !parent.clientWidth || !parent.clientHeight || !video || !video.videoWidth || !video.videoHeight) {
+		return;
+	}
+	if (video.rotated) {
+		return; // sized another way by applyMirror
+	}
+	var border = elmnt.offsetWidth - elmnt.clientWidth;
+	var maxHeight = parent.clientHeight;
+	var ownMaxHeight = parseFloat(elmnt.style.maxHeight);
+	if (ownMaxHeight && ownMaxHeight < maxHeight) {
+		maxHeight = ownMaxHeight;
+	}
+
+	var width = elmnt.offsetWidth;
+	var maxWidth = ((maxHeight - border) * video.videoWidth) / video.videoHeight + border;
+	// The preview video is not upscaled, so a wider box would only leave a gap beside it.
+	if (video.videoWidth + border < maxWidth) {
+		maxWidth = video.videoWidth + border;
+	}
+	if (width > maxWidth) {
+		width = maxWidth;
+		elmnt.style.width = (100 * width) / parent.clientWidth + "%";
+	}
+
+	var height = ((width - border) * video.videoHeight) / video.videoWidth + border;
+	var top = elmnt.offsetTop;
+	if (top + height > parent.clientHeight) {
+		top = parent.clientHeight - height;
+		if (top < 0) {
+			top = 0;
+		}
+		elmnt.style.top = (100 * top) / parent.clientHeight + "%";
+	}
+
+	var left = elmnt.offsetLeft;
+	if (left + width > parent.clientWidth) {
+		left = parent.clientWidth - width;
+		if (left < 0) {
+			left = 0;
+		}
+		elmnt.style.right = "unset";
+		elmnt.style.left = (100 * left) / parent.clientWidth + "%";
+	}
 }
 
 function makeDraggableElement(element) {
@@ -5489,6 +5732,9 @@ function removeStorage(cname) {
 }
 
 function clearStorage() {
+	if (localStorage.getItem("vdoTranscriptCleanup")) {
+		try { indexedDB.deleteDatabase("vdo-room-transcripts"); } catch (e) { }
+	}
 	localStorage.clear();
 	//clearCacheForCurrentSite(); // cache as well.
 	if (!session.cleanOutput) {
@@ -7542,6 +7788,70 @@ function applyLayoutTextOverlayStyles(textOverlay, textConfig, animated, skipAni
 	}
 }
 
+function balanceRoomCameraBitrates(cameras, minimum) {
+	if (cameras.length < 2) {
+		return;
+	}
+	var unequalWeights = false;
+	var remaining = 0;
+	var totalWeight = 0;
+	var i, camera;
+	for (i = 0; i < cameras.length; i++) {
+		camera = cameras[i];
+		if (camera.cover || !Number.isFinite(camera.weight) || camera.request[0] < minimum) {
+			return;
+		}
+		if (camera.weight !== cameras[0].weight) {
+			unequalWeights = true;
+		}
+		remaining += camera.request[0];
+		totalWeight += camera.weight;
+	}
+	if (!unequalWeights || !Number.isSafeInteger(remaining)) {
+		return;
+	}
+	var pending = cameras;
+	while (pending.length) {
+		var allocated = 0;
+		for (i = 0; i < pending.length; i++) {
+			camera = pending[i];
+			camera.share = remaining * camera.weight / totalWeight;
+			camera.rate = Math.min(camera.cap, Math.max(minimum, camera.share));
+			allocated += camera.rate;
+		}
+		if (Math.abs(allocated - remaining) < 0.000001) {
+			break;
+		}
+
+		// If the floors overspent the pool, fix those first. If caps left room, fix the caps first.
+		var fixFloors = allocated > remaining;
+		var free = [];
+		totalWeight = 0;
+		for (i = 0; i < pending.length; i++) {
+			camera = pending[i];
+			if ((fixFloors && camera.share < minimum) || (!fixFloors && camera.share > camera.cap)) {
+				remaining -= camera.rate;
+			} else {
+				free.push(camera);
+				totalWeight += camera.weight;
+			}
+		}
+		if (free.length === pending.length) {
+			break;
+		}
+		pending = free;
+	}
+
+	// Round cumulative shares so the integer requests add up to the original pool.
+	var total = 0;
+	for (i = 0; i < cameras.length; i++) {
+		camera = cameras[i];
+		var previous = Math.round(total);
+		total += camera.rate;
+		camera.request[0] = Math.round(total) - previous;
+	}
+}
+
 function updateMixerRun(e = false) {
 	// this is the main auto-mixing code.  It's a giant function that runs when there are changes to screensize, video track statuses, etc.
 	try {
@@ -7816,6 +8126,11 @@ function updateMixerRun(e = false) {
 		}
 
 		var delayedRequestList = {};
+		var roomCameras = null;
+		if (session.weightedRoomBitrate && session.roomid && session.scene === false && !session.director &&
+			!session.activeSpeaker && session.optimize === false && !session.bitrate && session.bitrate_set === false) {
+			roomCameras = {};
+		}
 
 		function delayedRequestRate(bandwidth, UUID, optimizeAudio = false, lock = null) {
 			delayedRequestList[UUID] = [bandwidth, UUID, optimizeAudio, lock];
@@ -8418,10 +8733,19 @@ function updateMixerRun(e = false) {
 								delayedRequestRate(screenShareBitrate, i); // well, screw that. Setting it to room quality.
 							} else {
 								var requestRoomBitrate = roomBitrate;
+								var roomCameraCap = Infinity;
 								if (roomOnlyBitrateActive && (parseInt(session.rpcs[i].roomOnlyTier) || 0) === 1) {
-									requestRoomBitrate = Math.min(requestRoomBitrate, parseInt(session.roomTier1Bitrate / roomQuality));
+									roomCameraCap = parseInt(session.roomTier1Bitrate / roomQuality);
+									requestRoomBitrate = Math.min(requestRoomBitrate, roomCameraCap);
 								}
 								delayedRequestRate(requestRoomBitrate, i); // well, screw that. Setting it to room quality.
+								if (roomCameras && requestRoomBitrate > 0 && !doNotPush) {
+									var peer = session.rpcs[i];
+									if (!peer.screenShareState && !peer.videoMuted && peer.manualBandwidth === false && !peer.lockedVideoBitrate &&
+										peer.videoElement.style.display !== "none" && peer.videoElement.srcObject && peer.videoElement.srcObject.getVideoTracks().length) {
+										roomCameras[i] = { request: delayedRequestList[i], cap: roomCameraCap };
+									}
+								}
 							}
 						}
 					} else {
@@ -9197,7 +9521,11 @@ function updateMixerRun(e = false) {
 							makeMiniDraggableElement(container);
 							container.id = "minipreview";
 						}
-						container.style.width = "18%";
+						if (miniPerformerW !== null) {
+							container.style.width = miniPerformerW + "%";
+						} else {
+							container.style.width = "18%";
+						}
 						//container.style.display = "flex";
 						container.style.zIndex = "3";
 						container.style.margin = "0";
@@ -9205,6 +9533,9 @@ function updateMixerRun(e = false) {
 						container.style.cursor = "pointer";
 						container.style.border = "2px #BBB solid";
 						container.style.height = "block";
+						if (miniPerformerW !== null) {
+							keepMiniPreviewOnScreen(container);
+						}
 						applyMirror(session.mirrorExclude);
 					} else if (soloVideo === true) {
 						if (document.getElementById("minipreview")) {
@@ -9663,6 +9994,12 @@ function updateMixerRun(e = false) {
 				container.theight = Math.ceil(h / rh);
 				container.style.width = container.twidth + "px";
 				container.style.height = container.theight + "px";
+			}
+
+			if (layout && roomCameras && roomCameras[vidUUID] && !isScreenShare && session.rpcs[vidUUID].videoElement === vid &&
+				vid !== document.pictureInPictureElement && vid.webkitPresentationMode !== "picture-in-picture" && container.twidth > 0 && container.theight > 0) {
+				roomCameras[vidUUID].weight = Math.sqrt(container.twidth * container.theight);
+				roomCameras[vidUUID].cover = cover;
 			}
 
 			var maxWidth = 0;
@@ -10608,6 +10945,17 @@ function updateMixerRun(e = false) {
 			errorlog(err);
 		}
 	});
+	if (roomCameras && layout) {
+		// Hidden or unslotted tiles have no size from this pass. Later requests can also override a camera's rate.
+		var cameras = [];
+		for (var uuid in roomCameras) {
+			var camera = roomCameras[uuid];
+			if (camera.weight && delayedRequestList[uuid] === camera.request) {
+				cameras.push(camera);
+			}
+		}
+		balanceRoomCameraBitrates(cameras, Math.max(1, session.minimumRoomBitrate || 0));
+	}
 	for (var uid in delayedRequestList) {
 		session.requestRateLimit(...delayedRequestList[uid]);
 	}
@@ -10756,7 +11104,7 @@ async function changeLg(lang, rtl = false, save = false) {
 		// XHR's timeout covers headers and the complete body, including on older iOS.
 		data = await new Promise(function (resolve, reject) {
 			var request = new XMLHttpRequest();
-			request.open("GET", "./translations/" + lang + ".json", true);
+			request.open("GET", "./translations/" + lang + ".json?v=8", true);
 			request.timeout = 2000;
 			request.onload = function () {
 				try {
@@ -11297,16 +11645,16 @@ eventer(messageEvent, function (e) {
 		if (e.origin == "https://www.youtube.com") {
 			processYoutubeEvent(e);
 		} else if (e.data && typeof e.data == "object" && "action" in e.data) {
-			if (e.data.action == "screen-share-state" && !e.data.value) {
-				//pokeIframeAPI("screen-share-state", false);
-				if (session.screenShareElement && session.screenShareElement.contentWindow) {
-					if (e.source == session.screenShareElement.contentWindow) {
-						// reject messages send from other iframes
-						warnlog(e);
-						postMessageIframe(session.screenShareElement, { close: true });
-						session.screenShareElement.parentNode.removeChild(session.screenShareElement);
-						session.screenShareElement = false;
-						updateMixer();
+			if (e.data.action == "screen-share-state") {
+				var shareFrame = session.screenShareElement;
+				if (shareFrame && shareFrame.contentWindow && e.source === shareFrame.contentWindow) {
+					if (!e.data.value) {
+						createIframePopup(); // Close the current share iframe.
+					} else if (e.data.value === true && !shareFrame.screenSharing) {
+						shareFrame.screenSharing = true;
+						getById("screenshare2button").classList.add("green");
+						getById("screenshare2button").ariaPressed = "true";
+						pokeAPI("screenShareActive", true);
 					}
 				}
 			} else if (e.data.action === "framegrab-audio-settings") {
@@ -13356,12 +13704,12 @@ function applyEffects(track) {
 
 	function getSafeEffectsCanvasTrack() {
 		try {
+			var canvasTracks = session.canvas.captureStream().getVideoTracks();
 			session.canvasCtx.filter = "none";
 			session.canvasCtx.globalCompositeOperation = "copy";
 			session.canvasCtx.fillStyle = "black";
 			session.canvasCtx.fillRect(0, 0, session.canvas.width, session.canvas.height);
 			session.canvasCtx.globalCompositeOperation = "source-over";
-			var canvasTracks = session.canvas.captureStream().getVideoTracks();
 			if (canvasTracks && canvasTracks[0]) {
 				canvasTracks[0].vdoEffectsCanvas = session.canvas;
 				return canvasTracks[0];
@@ -13375,9 +13723,9 @@ function applyEffects(track) {
 			blankCanvas.width = session.canvas.width;
 			blankCanvas.height = session.canvas.height;
 			var blankContext = blankCanvas.getContext("2d");
+			var blankTrack = blankCanvas.captureStream().getVideoTracks()[0];
 			blankContext.fillStyle = "black";
 			blankContext.fillRect(0, 0, blankCanvas.width, blankCanvas.height);
-			var blankTrack = blankCanvas.captureStream().getVideoTracks()[0];
 			if (blankTrack) {
 				blankTrack.vdoEffectsCanvas = blankCanvas;
 				return blankTrack;
@@ -13524,7 +13872,8 @@ function applyEffects(track) {
 		} else {
 			if (TFLITELOADFAILED) return getSafeEffectsCanvasTrack();
 			TFLiteWorker();
-			if (TFLITELOADFAILED) return getSafeEffectsCanvasTrack();
+			// The fallback paints this canvas once it has a segmented frame.
+			if (session.videoMuted || session.effect == "3" || TFLITELOADFAILED) return getSafeEffectsCanvasTrack();
 		}
 	} else if (session.effect == "6") {
 		setupCanvas();
@@ -14076,6 +14425,10 @@ function initEffectsImage() {
 var LaunchTFWorkerCallback = false;
 function isSegmentationEffectActive() {
 	return session.effect == "3" || session.effect == "4" || session.effect == "5" || session.effect == "16";
+}
+
+function keepSegmentationOnMute() {
+	return isSegmentationEffectActive() && !(session.avatar && session.avatar.ready);
 }
 
 function stopOwnedSegmentationOscillator(state) {
@@ -21718,15 +22071,23 @@ function directorSendMessage(ele) {
 	}
 }
 
+function getPrimaryScreenTrack() {
+	var tracks = session.streamSrc && session.streamSrc.getVideoTracks();
+	if (tracks && tracks.length === 1) {
+		var track = tracks[0];
+		if (track.readyState === "live" && track.getSettings && track.getSettings().displaySurface) {
+			return track;
+		}
+	}
+	return false;
+}
+
 function toggleAutoVideoMute() {
-	// for iOS devices, that tab out.
-	// document.visibilityState
 	if (!session.videoMuted && session.permaid !== false) {
-		var msg = {};
-		msg.videoMuted = document.visibilityState === "hidden" || false;
-		//try {
-		session.sendMessage(msg);
-		//} catch(e){errorlog(e);}
+		// iOS suspends the camera in the background, but can keep sharing the screen.
+		if (!getPrimaryScreenTrack()) {
+			session.sendMessage({ videoMuted: document.visibilityState === "hidden" });
+		}
 		pokeIframeAPI("video-mute-state", document.visibilityState);
 	}
 }
@@ -22562,6 +22923,7 @@ if (typeof window !== "undefined") {
 }
 
 session.hangup = function (reload = false, estop = false, preserveStreamTakeover = false) {
+	if (directorTranscript && !reload && !preserveStreamTakeover) closeDirectorTranscript(directorTranscript);
 	if (session.stopWhipRetries) session.stopWhipRetries();
 	if (session.iframeEle && session.iframeEle.stopWhep) session.iframeEle.stopWhep();
 	session.qosClosing = true; // Suppress reporting an intentional signaling close.
@@ -22661,6 +23023,13 @@ session.hangup = function (reload = false, estop = false, preserveStreamTakeover
 	} catch (e) { }
 
 	try {
+		if (beforeScreenShare) {
+			beforeScreenShare.stop();
+			beforeScreenShare = null;
+		}
+		if (screenShareAudioTrack) {
+			removePrimaryScreenAudio();
+		}
 		if (session.canvasSource && session.canvasSource.srcObject) {
 			session.canvasSource.srcObject.getTracks().forEach(function (track) {
 				session.canvasSource.srcObject.removeTrack(track);
@@ -22834,7 +23203,7 @@ function hangup2() {
 	getById("mutevideobutton").classList.add("hidden");
 
 	getById("screensharebutton").classList.remove("green");
-	getById("screensharebutton").ariaPressed = "false";
+	getById("screensharebutton").setAttribute("aria-pressed", "false");
 
 	if (!session.showDirector) {
 		getById("miniPerformer").innerHTML = '<button id="press2talk" onmousedown="event.preventDefault(); event.stopPropagation();" class="float" onclick="press2talk(true);" title="You can also enable the director`s Video Output afterwards by clicking the Setting`s button"><i class="las la-headset"></i><span data-translate="push-to-talk-enable"> enable director`s microphone or video<br />(only guests can see this feed)</span></button>';
@@ -23850,8 +24219,8 @@ function syncOtherState(sid) {
 	log(others);
 
 	for (var other in others) {
-		// Solo Talk controls this director's microphone, not shared guest state.
-		if (other == "toggle-group" || other == "solo-chat") {
+		// Each director manages their own Solo Talk and Audio Settings controls.
+		if (other == "toggle-group" || other == "solo-chat" || other == "advanced-audio-settings") {
 			continue;
 		}
 		var ele = document.querySelector('[data-sid="' + sid + '"][data-action-type="' + other + '"]');
@@ -26329,18 +26698,16 @@ async function initTipStripeElements(UUID, peer) {
 
 		// Store for later use
 		if (!window.tipStripeElements) window.tipStripeElements = {};
-		window.tipStripeElements[UUID] = { stripe: stripe, cardElement: cardElement, tipServer: tipServer };
+		window.tipStripeElements[UUID] = { stripe: stripe, cardElement: cardElement, tipServer: tipServer, stripeAccountId: stripeAccountId };
 		var paymentState = window.tipStripeElements[UUID];
 		paymentState.recoveryKey = "ninjabacker-paid:" + tipServer + ":" + performerId;
 		try {
 			var savedPayment = JSON.parse(sessionStorage.getItem(paymentState.recoveryKey));
-			if (savedPayment && savedPayment.tipId && savedPayment.paymentIntentId) {
-				paymentState.completedPayment = { tipId: savedPayment.tipId, paymentIntentId: savedPayment.paymentIntentId };
+			if (savedPayment && savedPayment.tipId && (savedPayment.clientSecret || savedPayment.paymentIntentId)) {
+				paymentState.paymentAttempt = savedPayment;
 				paymentState.selectedAmount = savedPayment.amount;
 				paymentCurrency = savedPayment.currency;
-				document.querySelectorAll('#tipModal_' + UUID + ' input, #tipModal_' + UUID + ' .tipAmountBtn').forEach(function(input) { input.disabled = true; });
-				document.getElementById('tipConfirmBtn_' + UUID).textContent = "Retry Notification";
-				document.getElementById('tipError_' + UUID).textContent = "Payment succeeded. Retry the notification; you will not be charged again.";
+				document.getElementById('tipError_' + UUID).textContent = savedPayment.paymentIntentId ? "Payment succeeded. Retry the notification." : "Resume your previous payment to check its status.";
 				document.getElementById('tipError_' + UUID).classList.remove('hidden');
 			}
 		} catch (e) {}
@@ -26364,6 +26731,8 @@ async function initTipStripeElements(UUID, peer) {
 
 // Select a predefined tip amount
 function selectTipAmount(btn, UUID) {
+	var state = window.tipStripeElements && window.tipStripeElements[UUID];
+	if (state && (state.processing || state.paymentAttempt)) return;
 	document.querySelectorAll('#tipModal_' + UUID + ' .tipAmountBtn').forEach(function(b) {
 		b.classList.remove('selected');
 		b.setAttribute('aria-pressed', 'false');
@@ -26373,8 +26742,6 @@ function selectTipAmount(btn, UUID) {
 
 	var amount = parseFloat(btn.dataset.amount);
 	var peer = session.rpcs[UUID] || session.pcs[UUID];
-	var state = window.tipStripeElements && window.tipStripeElements[UUID];
-	if (state && (state.processing || state.completedPayment)) return;
 	var currency = (state && state.currency) || (peer && peer.tipCurrency) || session.tipCurrency || "USD";
 
 	document.getElementById('tipSelectedAmount_' + UUID).textContent = currency + " " + amount.toFixed(currency === "JPY" ? 0 : 2);
@@ -26393,7 +26760,7 @@ function customTipAmount(UUID, value) {
 	var amount = parseFloat(value);
 	var peer = session.rpcs[UUID] || session.pcs[UUID];
 	var state = window.tipStripeElements && window.tipStripeElements[UUID];
-	if (state && (state.processing || state.completedPayment)) return;
+	if (state && (state.processing || state.paymentAttempt)) return;
 	var currency = (state && state.currency) || (peer && peer.tipCurrency) || session.tipCurrency || "USD";
 
 	// Deselect preset buttons
@@ -26440,8 +26807,14 @@ function checkTipButtonState(UUID) {
 	if (!state) return;
 	var button = document.getElementById('tipConfirmBtn_' + UUID);
 	if (button) {
-		button.disabled = !!state.processing || (!state.completedPayment && (!state.cardComplete || !(state.selectedAmount > 0)));
+		button.disabled = !!state.processing || (!state.paymentAttempt && (!state.cardComplete || !(state.selectedAmount > 0)));
+		if (state.processing) button.textContent = "Processing...";
+		else if (!state.paymentAttempt) button.textContent = "Send Tip";
+		else button.textContent = state.paymentAttempt.paymentIntentId ? "Retry Notification" : "Resume Payment";
 	}
+	document.querySelectorAll('#tipModal_' + UUID + ' input, #tipModal_' + UUID + ' .tipAmountBtn').forEach(function(input) {
+		input.disabled = !!(state.processing || state.paymentAttempt);
+	});
 }
 
 // A successful charge is retained while its notification is retried.
@@ -26449,22 +26822,33 @@ async function confirmTip(UUID) {
 	var stripeData = window.tipStripeElements && window.tipStripeElements[UUID];
 	if (!stripeData || stripeData.processing) return;
 	var peer = session.rpcs[UUID] || session.pcs[UUID];
-	if (!stripeData.completedPayment && (!peer || !(stripeData.selectedAmount > 0))) return;
+	var attempt = stripeData.paymentAttempt;
+	if (!attempt && (!peer || !stripeData.cardComplete || !(stripeData.selectedAmount > 0))) return;
 
 	var tipServer = stripeData.tipServer;
 	var amount = stripeData.selectedAmount;
 	var currency = stripeData.currency;
-	var submitBtn = document.getElementById('tipConfirmBtn_' + UUID);
 	var errorEl = document.getElementById('tipError_' + UUID);
 	var receiptField = document.getElementById("tipReceipt_" + UUID);
-	if (!stripeData.completedPayment && receiptField && !receiptField.reportValidity()) return;
+	function savedTipId() {
+		try {
+			var saved = JSON.parse(sessionStorage.getItem(stripeData.recoveryKey));
+			return saved && saved.tipId;
+		} catch (e) {
+			throw new Error("Allow session storage or open the tip page in a new tab before paying.");
+		}
+	}
+	function forgetAttempt() {
+		if (savedTipId() === attempt.tipId) sessionStorage.removeItem(stripeData.recoveryKey);
+	}
+	if (!attempt && receiptField && !receiptField.reportValidity()) return;
 	stripeData.processing = true;
 	checkTipButtonState(UUID);
-	submitBtn.textContent = "Processing...";
 	errorEl.classList.add('hidden');
 
 	try {
-		if (!stripeData.completedPayment) {
+		if (!attempt) {
+			if (savedTipId()) throw new Error("Reopen the tip window to finish your previous payment to this creator.");
 			var receiptInput = document.getElementById("tipReceipt_" + UUID);
 			var tipNameInput = document.getElementById('tipName_' + UUID);
 			var tipMessageInput = document.getElementById('tipMessageInput_' + UUID);
@@ -26496,37 +26880,81 @@ async function confirmTip(UUID) {
 			if (intentData.amount !== amount) {
 				throw new Error("Payment amount changed. No payment was submitted.");
 			}
-			var result = await stripeData.stripe.confirmCardPayment(intentData.clientSecret, {
-				payment_method: { card: stripeData.cardElement }
-			});
-			if (result.error) throw new Error(result.error.message);
-			if (result.paymentIntent.status !== "succeeded") throw new Error("Payment was not completed");
-			stripeData.completedPayment = { tipId: intentData.tipId, paymentIntentId: result.paymentIntent.id };
-			try { sessionStorage.setItem(stripeData.recoveryKey, JSON.stringify({ tipId: intentData.tipId, paymentIntentId: result.paymentIntent.id, amount: amount, currency: currency })); } catch (e) {}
-			document.querySelectorAll('#tipModal_' + UUID + ' input, #tipModal_' + UUID + ' .tipAmountBtn').forEach(function(input) {
-				input.disabled = true;
-			});
+			if (!intentData.tipId || !intentData.clientSecret) throw new Error("Missing payment details.");
+			attempt = { tipId: intentData.tipId, clientSecret: intentData.clientSecret, stripeAccountId: stripeData.stripeAccountId, amount: amount, currency: currency };
+		}
+		if (!attempt.paymentIntentId) {
+			if (attempt.stripeAccountId !== stripeData.stripeAccountId) throw new Error("The recipient account changed. Contact support to check this payment.");
+			var current = await stripeData.stripe.retrievePaymentIntent(attempt.clientSecret);
+			if (current.error) throw new Error(current.error.message);
+			var intent = current.paymentIntent;
+			var expectedAmount = Math.round(attempt.amount * (attempt.currency === "JPY" ? 1 : 100));
+			if (!intent || intent.client_secret !== attempt.clientSecret || intent.amount !== expectedAmount || intent.currency !== attempt.currency.toLowerCase()) {
+				throw new Error("Stripe payment details do not match the selected tip.");
+			}
+			if (intent.status === "canceled") {
+				forgetAttempt();
+				stripeData.paymentAttempt = null;
+				throw new Error("Payment canceled. You can start a new tip.");
+			}
+			// Keep this intent across a lost Stripe response or a reopened tip window.
+			var saved = JSON.stringify(attempt);
+			var storedId = savedTipId();
+			if (storedId && storedId !== attempt.tipId) {
+				throw new Error("Reopen the tip window to finish your previous payment to this creator.");
+			}
+			try {
+				sessionStorage.setItem(stripeData.recoveryKey, saved);
+				if (sessionStorage.getItem(stripeData.recoveryKey) !== saved) throw new Error();
+			} catch (storageError) {
+				throw new Error("Allow session storage or open the tip page in a new tab before paying.");
+			}
+			stripeData.paymentAttempt = attempt;
+			if (intent.status === "requires_payment_method" || intent.status === "requires_confirmation" || intent.status === "requires_action") {
+				var result;
+				if (intent.status === "requires_payment_method") {
+					if (!stripeData.cardComplete) throw new Error("Enter your card details to resume this payment.");
+					result = await stripeData.stripe.confirmCardPayment(attempt.clientSecret, { payment_method: { card: stripeData.cardElement } });
+				} else {
+					result = await stripeData.stripe.confirmCardPayment(attempt.clientSecret);
+				}
+				if (result.error) {
+					var failedIntent = result.error.payment_intent;
+					if (failedIntent && failedIntent.id === intent.id && failedIntent.status === "requires_payment_method" && result.error.type === "card_error") {
+						forgetAttempt();
+						stripeData.paymentAttempt = null;
+					}
+					throw new Error(result.error.message);
+				}
+				intent = result.paymentIntent;
+			}
+			if (!intent || intent.status !== "succeeded") throw new Error("Payment is pending. Use Resume Payment to check again.");
+			if (intent.id !== current.paymentIntent.id || intent.amount !== expectedAmount || intent.currency !== attempt.currency.toLowerCase()) {
+				throw new Error("Stripe returned different payment details. Contact support to check this payment.");
+			}
+			attempt.paymentIntentId = intent.id;
+			delete attempt.clientSecret;
+			if (savedTipId() === attempt.tipId) sessionStorage.setItem(stripeData.recoveryKey, JSON.stringify(attempt));
 		}
 
 		var confirmResponse = await fetch(tipServer + "/v1/tip/confirm", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify(stripeData.completedPayment)
+			body: JSON.stringify({ tipId: attempt.tipId, paymentIntentId: attempt.paymentIntentId })
 		});
 		var confirmData = {};
 		try { confirmData = await confirmResponse.json(); } catch (e) {}
 		if (!confirmResponse.ok || confirmData.success !== true) {
 			throw new Error("Tip notification could not be confirmed");
 		}
-		try { sessionStorage.removeItem(stripeData.recoveryKey); } catch (e) {}
+		try { forgetAttempt(); } catch (e) {}
 		stripeData.processing = false;
 		closeTipModal('tipModal_' + UUID, UUID);
 		warnUser("Tip sent successfully! Thank you!", 3000);
 	} catch (e) {
 		errorlog("Tip payment error:", e);
-		errorEl.textContent = stripeData.completedPayment ? "Payment succeeded. Retry the notification; you will not be charged again." : e.message;
+		errorEl.textContent = attempt && attempt.paymentIntentId ? "Payment succeeded. Retry the notification; you will not be charged again." : e.message;
 		errorEl.classList.remove('hidden');
-		submitBtn.textContent = stripeData.completedPayment ? "Retry Notification" : "Send Tip";
 	} finally {
 		stripeData.processing = false;
 		checkTipButtonState(UUID);
@@ -26816,6 +27244,10 @@ async function publishScreen() {
 			if (session.screensharebutton === true) {
 				getById("controlButtons").classList.remove("hidden");
 				getById("screensharebutton").className = "float";
+				if (session.screenShareState && (!session.screenshareType || session.screenshareType === 1)) {
+					getById("screensharebutton").classList.add("green");
+					getById("screensharebutton").setAttribute("aria-pressed", "true");
+				}
 			}
 
 			if (session.hangupbutton === true) {
@@ -28324,6 +28756,15 @@ session.publishIFrame = function (iframeURL) {
 	return container;
 } // publishWhepSrc */
 
+function getIOSScreenShareOutput(stream) {
+	var screenTrack = getPrimaryScreenTrack();
+	if (screenTrack && stream.getVideoTracks().length === 1) {
+		// Audio recovery stops the tracks in streamSrcClone. Publish the original screen video.
+		return new MediaStream([screenTrack].concat(stream.getAudioTracks()));
+	}
+	return stream;
+}
+
 function disabledWebAudioPathway() {
 	log("Executing disabledWebAudioPathway.");
 	// if (session.disableWebAudio) { then run this instead; or if webaudio nodes fail.}
@@ -28387,6 +28828,9 @@ function disabledWebAudioPathway() {
 	}
 	if (iOS || iPad || session.streamSrcClone) {
 		session.streamSrcClone = newStream; // Store the newly created/cloned stream
+	}
+	if ((iOS || iPad) && session.streamSrc && typeof session.streamSrc.clone === "function" && !window.obsstudio) {
+		return getIOSScreenShareOutput(newStream);
 	}
 	return newStream;
 }
@@ -28521,8 +28965,25 @@ function outboundAudioPipeline(sourceStream = false) {
 		// Create iOS-compatible stream (always clone for iOS)
 		if (session.streamSrc && typeof session.streamSrc.clone === 'function') {
 			log("iOS: Cloning session.streamSrc");
-			streamSrc = session.streamSrc.clone();
+			if (session.streamSrc.getAudioTracks().some(track => track.vdoMicrophoneId)) {
+				// Keep director gain controls tied to the capture tracks when iOS clones them.
+				streamSrc = createMediaStream();
+				for (var track of session.streamSrc.getTracks()) {
+					var clone = track.clone();
+					if (track.vdoMicrophoneId) {
+						clone.vdoMicrophoneId = track.vdoMicrophoneId;
+						clone.vdoMicrophoneGain = track.vdoMicrophoneGain;
+						clone.vdoMicrophoneTrackId = track.id;
+					}
+					streamSrc.addTrack(clone);
+				}
+			} else {
+				streamSrc = session.streamSrc.clone();
+			}
 			session.streamSrcClone = streamSrc;
+			if (!sourceStream && !window.obsstudio) {
+				streamSrc = getIOSScreenShareOutput(streamSrc);
+			}
 		} else {
 			log("iOS: Creating new stream as backup");
 			session.streamSrcClone = createOptimizedStream(session.streamSrc, true);
@@ -28544,10 +29005,14 @@ function outboundAudioPipeline(sourceStream = false) {
 			return !isCallInMixedAudioTrack(track);
 		});
 
+		var multiInput = audioTracks.length > 1;
+		if (multiInput) {
+			audioTracks = audioTracks.filter(track => track.readyState !== "ended" || !track.vdoMicrophoneId);
+		}
 		if (audioTracks.length) {
 			var webAudio = initWebAudioNode(audioTracks[0].id);
 
-			if (audioTracks.length > 1) {
+			if (multiInput || typeof audioTracks[0].vdoMicrophoneGain === "number") {
 				try {
 					setupMultiTrackAudio(audioTracks, webAudio);
 				} catch (e_multi) {
@@ -28754,12 +29219,16 @@ function setupMultiTrackAudio(audioTracks, webAudio) {
 			tempIndividualTrackStream.addTrack(audioTracks[i]);
 			var trackAudioSourceNode = webAudio.audioContext.createMediaStreamSource(tempIndividualTrackStream);
 
-			webAudio.subGainNodes[audioTracks[i].id] = webAudio.audioContext.createGain();
-			trackAudioSourceNode.connect(webAudio.subGainNodes[audioTracks[i].id]);
+			var trackId = audioTracks[i].vdoMicrophoneTrackId || audioTracks[i].id;
+			webAudio.subGainNodes[trackId] = webAudio.audioContext.createGain();
+			if (typeof audioTracks[i].vdoMicrophoneGain === "number") {
+				webAudio.subGainNodes[trackId].gain.value = audioTracks[i].vdoMicrophoneGain;
+			}
+			trackAudioSourceNode.connect(webAudio.subGainNodes[trackId]);
 
 			if (maxChannelCount == 2) {
 				var individualSplitter = webAudio.audioContext.createChannelSplitter(2);
-				webAudio.subGainNodes[audioTracks[i].id].connect(individualSplitter);
+				webAudio.subGainNodes[trackId].connect(individualSplitter);
 				individualSplitter.connect(mergerNode, 0, 0);
 				try {
 					individualSplitter.connect(mergerNode, 1, 1);
@@ -28772,7 +29241,7 @@ function setupMultiTrackAudio(audioTracks, webAudio) {
 					}
 				}
 			} else {
-				webAudio.subGainNodes[audioTracks[i].id].connect(mergerNode, 0, 0);
+				webAudio.subGainNodes[trackId].connect(mergerNode, 0, 0);
 			}
 		} catch (e_track) {
 			errorlog("Error processing track: ", e_track);
@@ -29146,6 +29615,8 @@ function changeSubGain(gain, deviceid = null) {
 			}
 			if (deviceid in session.webAudios[webAudio].subGainNodes) {
 				session.webAudios[webAudio].subGainNodes[deviceid].gain.setValueAtTime(gain, session.webAudios[webAudio].audioContext.currentTime);
+				var track = session.streamSrc && session.streamSrc.getTrackById(deviceid);
+				if (track) { track.vdoMicrophoneGain = gain; }
 			} else {
 				errorlog("NOT FOUND:" + deviceid);
 			}
@@ -29668,12 +30139,12 @@ function changeCompressor(key, value) {
 
 function sendAudioProcessingSettingsToDirectors() {
 	var data = {};
+	var settings;
 	for (var UUID in session.pcs) {
 		if (session.directorList.indexOf(UUID) === -1) continue;
 		if (!session.pcs[UUID].sendChannel || session.pcs[UUID].sendChannel.readyState !== "open") continue;
-		if (!data.audioOptions) {
-			data.audioOptions = listAudioSettingsPrep();
-		}
+		if (!settings) { settings = listAudioSettingsPrep(); }
+		data.audioOptions = getDirectorAudioSettings(UUID, settings);
 		data.UUID = UUID;
 		session.sendMessage(data, UUID);
 	}
@@ -31899,6 +32370,7 @@ function requestAudioSettings(ele) {
 		ele.ariaPressed = "false";
 		query("#container_" + UUID + " .advancedAudioSettings").classList.add("hidden");
 		query("#container_" + UUID + " .advancedAudioSettings").innerHTML = "";
+		session.sendRequest({ getMicrophoneUpdates: false }, UUID);
 		return false;
 	} else {
 		ele.value = 1;
@@ -31907,6 +32379,7 @@ function requestAudioSettings(ele) {
 		query("#container_" + UUID + " .advancedAudioSettings").innerHTML = "";
 		var actionMsg = {};
 		actionMsg.getAudioSettings = true;
+		actionMsg.getMicrophoneUpdates = true;
 		session.sendRequest(actionMsg, UUID);
 		return true;
 	}
@@ -31948,6 +32421,7 @@ function requestVideoSettings(ele) {
 		query("#container_" + UUID + " .advancedVideoSettings").innerHTML = "";
 		var actionMsg = {};
 		actionMsg.getVideoSettings = true;
+		actionMsg.getMicrophoneUpdates = false;
 		session.sendRequest(actionMsg, UUID);
 		return true;
 	}
@@ -34306,6 +34780,7 @@ async function requestAudioStream() { // for the screen share.
 		// Enumerate devices
 		const devices = await navigator.mediaDevices.enumerateDevices();
 		const audioInputs = devices.filter(device => device.kind === 'audioinput');
+		const urlInputs = getUrlAudioInputIds(audioInputs);
 
 		// Clear and show device list
 		deviceList.innerHTML = '';
@@ -34327,8 +34802,12 @@ async function requestAudioStream() { // for the screen share.
 			checkbox.value = device.deviceId;
 
 			// Check if device was previously selected
-			if (session.audioDevice && ((typeof session.audioDevice === 'object' && session.audioDevice.includes(device.deviceId)) || normalizeDeviceLabel(deviceLabel).includes(session.audioDevice))) {
+			if (urlInputs) {
+				checkbox.checked = urlInputs.includes(device.deviceId);
+			} else if (session.audioDevice && ((typeof session.audioDevice === 'object' && session.audioDevice.includes(device.deviceId)) || normalizeDeviceLabel(deviceLabel).includes(session.audioDevice))) {
 				checkbox.checked = true;
+			}
+			if (checkbox.checked) {
 				selectedScreenShareAudioDevices.push(device.deviceId);
 			}
 
@@ -34434,6 +34913,60 @@ function loadSettings() {
 
 function normalizeDeviceLabel(deviceName) {
 	return String(deviceName).replace(/[\W]+/g, "_").toLowerCase();
+}
+
+function getUrlAudioInputIds(devices) {
+	var value = session.audioDeviceList;
+	if (!value || !Array.isArray(session.audioDevice) || session.audioDevice.length !== 1) { return; }
+	var whole = normalizeDeviceLabel(value);
+	if (session.audioDevice[0] !== whole) { return; }
+	var inputs = devices.filter(device => device.kind === "audioinput" && device.deviceId);
+	var physical = inputs.filter(device => device.deviceId !== "default" && device.deviceId !== "communications");
+	var parts = value.split(",");
+	// A comma may be part of an existing single-microphone name.
+	var literal = text => String(text || "").normalize("NFC").toLowerCase();
+	var fullLabel = literal;
+	if (!/[^\x00-\x7f]/.test(value) && parts.every(part => /[a-z0-9]/i.test(part))) { fullLabel = normalizeDeviceLabel; }
+	var fullName = fullLabel(value);
+	var wholeDevice = inputs.find(device => device.deviceId === value || device.deviceId === fullName);
+	if (wholeDevice) { return [wholeDevice.deviceId]; }
+	if (inputs.some(device => fullLabel(device.label).includes(fullName))) { parts = [value]; }
+	// An empty array keeps an unresolved list from selecting a fallback microphone.
+	var ids = [];
+	for (var part of parts) {
+		part = part.trim();
+		if (!part) { return []; }
+		var device = inputs.find(input => input.deviceId === part);
+		if (!device) {
+			var searchable = /[a-z0-9\u0080-\uffff]/i.test(part);
+			var key = normalizeDeviceLabel;
+			if (parts.length === 1) {
+				key = fullLabel;
+			} else if (!searchable) {
+				key = literal;
+			} else if (/[^\x00-\x7f]/.test(part)) {
+				// Preserve Unicode characters while accepting the usual underscore separators.
+				key = text => literal(text).replace(/[^\w\u0080-\uffff]+/g, "_");
+			}
+			var name = key(part);
+			var matches = physical.filter(input => key(input.label) === name);
+			if (!matches.length) { matches = inputs.filter(input => key(input.label) === name); }
+			if (!matches.length && searchable) { matches = physical.filter(input => key(input.label).includes(name)); }
+			if (matches.length !== 1) {
+				// Preserve the existing single-name selection when a legacy comma label is ambiguous.
+				if (parts.length === 1 && fullLabel === normalizeDeviceLabel) { return; }
+				return [];
+			}
+			device = matches[0];
+		}
+		if (device.deviceId === "default" || device.deviceId === "communications") {
+			var aliases = getMicrophoneAliasMatches(physical, device.groupId, device.label);
+			if (aliases.length !== 1) { return []; }
+			device = aliases[0];
+		}
+		if (!ids.includes(device.deviceId)) { ids.push(device.deviceId); }
+	}
+	return ids;
 }
 
 // Conservative audio label normalizer to alias Windows "Default -" / "Communications -" prefixed devices
@@ -34755,7 +35288,8 @@ function gotDevices(deviceInfos, miconly = false) {
 		}
 
 		if (session.audioDevice && typeof session.audioDevice == "object") {
-			var adMatch = [...session.audioDevice];
+			var urlInputs = getUrlAudioInputIds(deviceInfos);
+			var adMatch = urlInputs || [...session.audioDevice];
 		} else if (session.store && session.store.SelectedAudioInputDevices && session.store.SelectedAudioInputDevices.length) {
 			var adMatch = [...session.store.SelectedAudioInputDevices];
 		} else {
@@ -34801,7 +35335,7 @@ function gotDevices(deviceInfos, miconly = false) {
 							} catch (e) { }
 							adMatch[j] = null;
 							break;
-						} else if (normalizeDeviceLabel(deviceInfo.label).includes(adMatch[j])) {
+						} else if (!urlInputs && normalizeDeviceLabel(deviceInfo.label).includes(adMatch[j])) {
 							option.checked = true;
 							listele.style.display = "block";
 							option.style.display = "none";
@@ -34829,6 +35363,7 @@ function gotDevices(deviceInfos, miconly = false) {
 				option.name = "multiselect" + counter;
 				option.id = "multiselect" + counter;
 				option.label = deviceInfo.label;
+				option.dataset.groupId = deviceInfo.groupId || "";
 
 				label = document.createElement("label");
 				label.for = option.name;
@@ -35324,7 +35859,7 @@ function addScreenDevices(device) {
 }
 
 var gotDevices2AlreadyRan = false;
-function gotDevices2(deviceInfos) {
+function gotDevices2(deviceInfos, microphones) {
 	gotDevices2AlreadyRan = true;
 	log("got devices!2");
 	log(deviceInfos);
@@ -35353,6 +35888,7 @@ function gotDevices2(deviceInfos) {
 			if (session.streamSrc) {
 				session.streamSrc.getAudioTracks().forEach(function (t) {
 					try {
+						if (t.readyState === "ended" && hasLiveAudioTracks(session.streamSrc)) { return; }
 						if (t.label) {
 							activeAudioLabels.add(t.label);
 							activeAudioNormLabels.add(normalizeAudioAliasLabel(t.label));
@@ -35435,7 +35971,9 @@ function gotDevices2(deviceInfos) {
 					let shouldCheck = false;
 					const devIdLower = (deviceInfo.deviceId || "").toLowerCase();
 					const normLabel = normalizeAudioAliasLabel(deviceInfo.label || "");
-					if (activeAudioIds.size && deviceInfo.deviceId && activeAudioIds.has(deviceInfo.deviceId)) {
+					if (microphones) {
+						shouldCheck = !!microphones[deviceInfo.deviceId];
+					} else if (activeAudioIds.size && deviceInfo.deviceId && activeAudioIds.has(deviceInfo.deviceId)) {
 						shouldCheck = true;
 					} else if (!activeAudioIds.size && deviceInfo.label && activeAudioNormLabels.has(normLabel)) {
 						// Prefer non-default entries when multiple share a label
@@ -35583,6 +36121,7 @@ function gotDevices2(deviceInfos) {
 		////////////
 		session.streamSrc.getAudioTracks().forEach(function (track) {
 			// add active ScreenShare audio tracks to the list
+			if (track.readyState === "ended") { return; }
 			log("Checking for screenshare audio");
 			var matched = false;
 			for (var i = 0; i !== deviceInfos.length; ++i) {
@@ -35688,7 +36227,7 @@ function gotDevices2(deviceInfos) {
 			activatedPreview = false;
 			grabVideo(session.quality, "videosource", "select#videoSource3");
 
-			if (!getById("audioSource3").querySelectorAll("input[data-type='screen']").length) {
+			if (!session.screenStream && !hasPrimaryScreenShare()) {
 				if (session.screenShareState) {
 					session.screenShareState = false;
 					pokeIframeAPI("screen-share-state", session.screenShareState, null, session.streamID);
@@ -35696,7 +36235,7 @@ function gotDevices2(deviceInfos) {
 					//session.refreshScale();
 				}
 				getById("screensharebutton").classList.remove("green");
-				getById("screensharebutton").ariaPressed = "false";
+				getById("screensharebutton").setAttribute("aria-pressed", "false");
 			}
 		};
 
@@ -35861,7 +36400,7 @@ function gotDevices2(deviceInfos) {
 	}
 }
 
-function refreshMicrophoneDevice(UUID = false) {
+async function refreshMicrophoneDevice(UUID = false) {
 	if (session.screenShareState || session.mediafileShare) {
 		log("can't refresh a screenshare or fileshare");
 
@@ -35875,8 +36414,38 @@ function refreshMicrophoneDevice(UUID = false) {
 		return;
 	}
 	log("refreshing microphone..");
+	if (UUID) {
+		var requestID = getAudioUserMediaRequestID;
+		try {
+			if (pendingAudioCapture) {
+				await pendingAudioCapture;
+				sendMediaDevices(UUID);
+				return;
+			}
+			var devices = await enumerateDevices();
+			if (requestID !== getAudioUserMediaRequestID || !session.streamSrc) {
+				if (pendingAudioCapture) { await pendingAudioCapture; }
+				sendMediaDevices(UUID);
+				return;
+			}
+			var source = session.streamSrc;
+			var tracks = source.getAudioTracks();
+			var microphones = getRemoteMicrophoneTracks(devices, tracks);
+			if (!microphones && canRetryMicrophonesById(source) && tracks.some(track => track.readyState === "ended")) {
+				handleAudioTrackEnded();
+				var director = session.directorList.includes(UUID) && session.pcs[UUID];
+				var microphoneUpdates = director && "requestedMicrophoneUpdates" in director;
+				sendMediaDevices(UUID, microphoneUpdates, microphoneUpdates);
+				return;
+			}
+			gotDevices2(devices, microphones);
+		} catch (e) {
+			sendMediaDeviceChangeAck(UUID, "microphone", false, false, "Unable to list microphones");
+			return;
+		}
+	}
 	activatedPreview = false;
-	grabAudio("#audioSource3", null, false, UUID);
+	return grabAudio("#audioSource3", null, false, UUID, false, !!microphones, microphones);
 }
 
 function refreshVideoDevice(UUID = false) {
@@ -38251,7 +38820,61 @@ function directRefreshMicrophone(ele) {
 	}
 }
 
-function gotDevicesRemote(deviceInfos, UUID) {
+function updateRemoteMicrophoneSelect(audioSelect, deviceInfos, UUID, activeMicrophones, keepSelection = false) {
+	var selected = keepSelection && audioSelect.options[audioSelect.selectedIndex];
+	audioSelect.textContent = "";
+	var activeIds = Object.keys(activeMicrophones || {}).filter(id => activeMicrophones[id]);
+	var addMics = document.createElement("optgroup");
+	var removeMics = document.createElement("optgroup");
+	var activeLabels = [];
+	var listedMicrophones = new Set();
+	for (var deviceInfo of deviceInfos) {
+		if (!deviceInfo || deviceInfo.kind !== "audioinput") { continue; }
+		const option = document.createElement("option");
+		option.value = deviceInfo.deviceId || "default";
+		option.text = deviceInfo.label || `microphone ${audioSelect.length + 1}`;
+		if (listedMicrophones.has(option.value)) { continue; }
+		listedMicrophones.add(option.value);
+		var active = activeIds.indexOf(option.value) !== -1;
+		if (activeIds.length < 2) {
+			if (active || (!activeMicrophones && getById("remoteAudioLabel_" + UUID).innerText == option.text)) {
+				option.selected = true;
+				if (active) {
+					option.dataset.refresh = "true";
+				}
+			}
+			audioSelect.appendChild(option);
+		}
+		if (activeIds.length && activeMicrophones[option.value] === false) {
+			var add = option.cloneNode(true);
+			add.selected = false;
+			add.dataset.enabled = "true";
+			addMics.appendChild(add);
+		} else if (activeIds.length > 1 && active) {
+			activeLabels.push(option.text);
+			option.dataset.enabled = "false";
+			removeMics.appendChild(option);
+		}
+	}
+	if (activeLabels.length) {
+		audioSelect.add(new Option(activeLabels.join(" + "), "", true, true));
+	}
+	if (addMics.children.length) {
+		addMics.label = getTranslation("add-microphone");
+		audioSelect.appendChild(addMics);
+	}
+	if (removeMics.children.length) {
+		removeMics.label = getTranslation("remove-microphone");
+		audioSelect.appendChild(removeMics);
+	}
+	if (selected && selected.value) {
+		var same = Array.from(audioSelect.options).find(option => option.value === selected.value && option.dataset.enabled === selected.dataset.enabled && option.dataset.refresh === selected.dataset.refresh);
+		if (same) { same.selected = true; }
+	}
+	audioSelect.onchange();
+}
+
+function gotDevicesRemote(deviceInfos, UUID, activeMicrophones) {
 	try {
 		if (document.getElementById("remoteVideoSelect_" + UUID)) {
 			var videoSelect = document.getElementById("remoteVideoSelect_" + UUID);
@@ -38294,34 +38917,41 @@ function gotDevicesRemote(deviceInfos, UUID) {
 		if (document.getElementById("remoteAudioSelect_" + UUID)) {
 			log("remoteAudioSelect_ ");
 			var audioSelect = document.getElementById("remoteAudioSelect_" + UUID);
-			var length = audioSelect.options.length;
-			for (i = length - 1; i >= 0; i--) {
-				audioSelect.options[i] = null;
-			}
 		} else {
 			var audioSelect = document.createElement("select");
 			audioSelect.id = "remoteAudioSelect_" + UUID;
 
 			audioSelect.onchange = function () {
-				log("ON CHANGE");
-				if (session.rpcs[UUID].stats.info && session.rpcs[UUID].stats.info.consent) {
-					getById("requestAudioDevice_" + UUID).innerHTML = '<i class="las la-microphone-alt"></i> apply';
-					getById("requestAudioDevice_" + UUID).title = "This will update the remote device to the selected one";
+				var button = getById("requestAudioDevice_" + UUID);
+				var option = this.options[this.selectedIndex];
+				button.disabled = !this.value;
+				if (option && option.dataset.refresh) {
+					button.innerHTML = '<i class="las la-microphone-alt"></i> refresh';
+					button.title = "This will refresh the current device";
+				} else if (session.rpcs[UUID].stats.info && session.rpcs[UUID].stats.info.consent) {
+					button.innerHTML = '<i class="las la-microphone-alt"></i> apply';
+					button.title = "This will update the remote device to the selected one";
 				} else {
-					getById("requestAudioDevice_" + UUID).innerHTML = '<i class="las la-microphone-alt"></i> request';
-					getById("requestAudioDevice_" + UUID).title = "This will ask the remote guest for permission to change";
+					button.innerHTML = '<i class="las la-microphone-alt"></i> request';
+					button.title = "This will ask the remote guest for permission to change";
 				}
 			};
 
 			var buttonGO = document.createElement("button");
-			buttonGO.innerHTML = '<i class="las la-microphone-alt"></i> refresh';
-			// buttonGO.style = "padding: 5px;";
-			buttonGO.title = "This will refresh the current device";
 			buttonGO.id = "requestAudioDevice_" + UUID;
 
 			buttonGO.onclick = function () {
 				var data = {};
-				data.changeMicrophone = audioSelect.value;
+				var option = audioSelect.options[audioSelect.selectedIndex];
+				if (!option || !option.value) { return; }
+				if (option.dataset.refresh) {
+					data.refreshMicrophone = true;
+				} else {
+					data.changeMicrophone = option.value;
+					if ("enabled" in option.dataset) {
+						data.microphoneEnabled = option.dataset.enabled === "true";
+					}
+				}
 				data.UUID = UUID;
 				session.sendRequest(data, UUID); // Viewer is requesting the PUBLISHER
 			};
@@ -38369,7 +38999,6 @@ function gotDevicesRemote(deviceInfos, UUID) {
 		}
 
 		var matched = false;
-		var audiomatched = false;
 		for (let i = 0; i !== deviceInfos.length; ++i) {
 			const deviceInfo = deviceInfos[i];
 			if (deviceInfo == null) {
@@ -38384,15 +39013,6 @@ function gotDevicesRemote(deviceInfos, UUID) {
 					matched = true;
 				}
 				videoSelect.appendChild(option);
-			} else if (deviceInfo.kind === "audioinput") {
-				const option = document.createElement("option");
-				option.value = deviceInfo.deviceId || "default";
-				option.text = deviceInfo.label || `microphone ${audioSelect.length + 1}`;
-				if (getById("remoteAudioLabel_" + UUID).innerText == option.text) {
-					option.selected = "true";
-					audiomatched = true;
-				}
-				audioSelect.appendChild(option);
 			} else if (deviceInfo.kind === "audiooutput") {
 				const option = document.createElement("option");
 				option.value = deviceInfo.deviceId || "default";
@@ -38409,10 +39029,7 @@ function gotDevicesRemote(deviceInfos, UUID) {
 			getById("requestVideoDevice_" + UUID).title = "This will ask the remote guest for permission to change";
 		}
 
-		if (!audiomatched) {
-			getById("requestAudioDevice_" + UUID).innerHTML = '<i class="las la-microphone-alt"></i> request';
-			getById("requestAudioDevice_" + UUID).title = "This will ask the remote guest for permission to change";
-		}
+		updateRemoteMicrophoneSelect(audioSelect, deviceInfos, UUID, activeMicrophones);
 	} catch (e) {
 		errorlog(e);
 	}
@@ -38577,10 +39194,47 @@ function flattenConstraints(constraints) {
 	return result;
 }
 
-async function getAudioOnly(selector, trackid = null, override = false, requestToken = null, preserveSelectedAudio = false) {
+function getAudioInputConstraints(deviceId, override, previous, multipleInputs = false) {
+	var constraint = { audio: { deviceId: { exact: deviceId } }, video: false };
+	if (session.echoCancellation === false || session.autoGainControl === false || session.noiseSuppression === false || session.voiceIsolation === true) {
+		constraint.audio.echoCancellation = session.echoCancellation !== false;
+		constraint.audio.autoGainControl = session.autoGainControl !== false;
+		constraint.audio.noiseSuppression = session.noiseSuppression !== false;
+		if (session.voiceIsolation === true) { constraint.audio.voiceIsolation = true; }
+	}
+	if (deviceId === "default" && (iOS || iPad || SafariVersion)) {
+		delete constraint.audio.deviceId;
+	}
+	if (override) {
+		log("Override true");
+		constraint = JSON.parse(JSON.stringify(override));
+	}
+	if (previous && previous.vdoMicrophoneSettings) {
+		Object.assign(constraint.audio, previous.vdoMicrophoneSettings);
+	}
+	if (constraint.audio === true && (session.audioInputChannels || session.micSampleRate || session.micSampleSize)) {
+		constraint.audio = {};
+	}
+	if (session.audioInputChannels) { constraint.audio.channelCount = session.audioInputChannels; }
+	if (session.micSampleRate) { constraint.audio.sampleRate = parseInt(session.micSampleRate); }
+	if (session.micSampleSize) { constraint.audio.sampleSize = parseInt(session.micSampleSize); }
+	log("CONSTRAINT");
+	log(constraint);
+	if (Firefox) {
+		constraint = toFirefoxConstraint(constraint);
+		if (multipleInputs && deviceId !== "default" && deviceId !== "communications") {
+			// Prevent Firefox from substituting another mic when the selected input disappears.
+			constraint.audio.deviceId = { exact: deviceId };
+		}
+	}
+	return constraint;
+}
+
+async function getAudioOnly(selector, trackid = null, override = false, requestToken = null, preserveSelectedAudio = false, remainingMicrophones = null) {
 	var audioSelect = document.querySelector(selector).querySelectorAll("input,option");
 	var audioList = [];
 	var streams = [];
+	var openedIds = [];
 	log("getAudioOnly()");
 
 	let overrideAudioConstraint = false;
@@ -38646,127 +39300,36 @@ async function getAudioOnly(selector, trackid = null, override = false, requestT
 		}
 	}
 
-	// Deduplicate selections so the same physical mic is not captured multiple times.
-	try {
-		const uniqueSeen = new Set();
-		const groupedByBase = new Map();
-		const orderedEntries = [];
-
-		for (var i = 0; i < audioList.length; i++) {
-			const el = audioList[i];
-			const rawLabel = (el.dataset && typeof el.dataset.label !== "undefined" && el.dataset.label) ? el.dataset.label : (el.label || el.text || el.textContent || "");
-			let normLabel = normalizeAudioAliasLabel(rawLabel);
-			const deviceIdLower = (el.value || "").toLowerCase();
-			const groupId = (el.dataset && el.dataset.groupId) || "";
-			const hasGroupId = !!groupId;
-			const isDefaultish = (deviceIdLower === "default" || deviceIdLower === "communications");
-
-			if (!normLabel) {
-				if (!isDefaultish) {
-					normLabel = rawLabel ? rawLabel.toLowerCase() : (groupId || deviceIdLower);
-				}
-			}
-
-			const baseKey = groupId || normLabel || deviceIdLower || rawLabel;
-			const groupKey = groupId || normLabel || deviceIdLower || baseKey;
-			const uniqueKey = (isDefaultish && !groupId)
-				? (groupKey + "|alias")
-				: (groupKey + "|" + ((el.value || "").toLowerCase() || normLabel || rawLabel || ""));
-
-			if (uniqueSeen.has(uniqueKey)) {
-				continue;
-			}
-			uniqueSeen.add(uniqueKey);
-
-			const entry = {
-				element: el,
-				isDefaultish,
-				hasGroupId,
-				groupKey,
-				baseKey,
-				index: null
-			};
-
-			let groupMap = groupedByBase.get(baseKey);
-			if (!groupMap) {
-				groupMap = new Map();
-				groupedByBase.set(baseKey, groupMap);
-			}
-
-			const existing = groupMap.get(groupKey);
-			if (!existing) {
-				entry.index = orderedEntries.length;
-				orderedEntries.push(entry);
-				groupMap.set(groupKey, entry);
-				continue;
-			}
-
-			let replace = false;
-			if (existing.isDefaultish && !entry.isDefaultish) {
-				replace = true;
-			} else if (!existing.isDefaultish && entry.isDefaultish) {
-				replace = false;
-			} else if (!existing.hasGroupId && entry.hasGroupId) {
-				replace = true;
-			}
-
-			if (replace) {
-				entry.index = existing.index;
-				orderedEntries[existing.index] = entry;
-				groupMap.set(groupKey, entry);
+	// Only default and communications can be aliases for another input.
+	if (audioList.length > 1) {
+		var physical = [];
+		for (var input of audioSelect) {
+			if (input.value && input.value !== "default" && input.value !== "communications" && input.value !== "ZZZ" && input.dataset.type !== "screen") {
+				physical.push({ deviceId: input.value, groupId: input.dataset.groupId, label: input.dataset.label || input.label || input.text });
 			}
 		}
-
-		audioList = orderedEntries.map(entry => entry.element);
-	} catch (e) { /* non-fatal */ }
+		var selected = new Set(audioList.map(el => el.value));
+		var seen = new Set();
+		audioList = audioList.filter(function (el) {
+			var key = el.value;
+			if (key === "default" || key === "communications") {
+				var group = el.dataset.groupId;
+				var label = el.dataset.label || el.label || el.text;
+				var matches = getMicrophoneAliasMatches(physical, group, label);
+				if (matches.some(device => selected.has(device.deviceId))) { return false; }
+				key = matches.length === 1 ? matches[0].deviceId : (group || normalizeAudioAliasLabel(label) || key);
+			}
+			if (seen.has(key)) { return false; }
+			seen.add(key);
+			return true;
+		});
+	}
 
 	for (var i = 0; i < audioList.length; i++) {
-		if (session.echoCancellation !== false && session.autoGainControl !== false && session.noiseSuppression !== false && (session.voiceIsolation !== true)) {
-			var constraint = {
-				audio: {
-					deviceId: {
-						exact: audioList[i].value
-					}
-				}
-			};
-		} else {
-			// Just trying to avoid problems with some systems that don't support these features
-			var constraint = {
-				audio: {
-					deviceId: {
-						exact: audioList[i].value
-					}
-				}
-			};
-			if (session.echoCancellation === false) {
-				constraint.audio.echoCancellation = false;
-			} else {
-				constraint.audio.echoCancellation = true;
-			}
-			if (session.autoGainControl === false) {
-				constraint.audio.autoGainControl = false;
-			} else {
-				constraint.audio.autoGainControl = true;
-			}
-			if (session.noiseSuppression === false) {
-				constraint.audio.noiseSuppression = false;
-			} else {
-				constraint.audio.noiseSuppression = true;
-			}
-			if (session.voiceIsolation === true) {
-				constraint.audio.voiceIsolation = true;
-			}
-		}
-		constraint.video = false;
-		if (audioList[i].value === "default" && (iOS || iPad || SafariVersion)) {
-			// Before permission, Safari exposes no device ID; gotDevices2 uses this placeholder.
-			// Request the default microphone, as the camera path already does.
-			delete constraint.audio.deviceId;
-		}
-		if (overrideAudioConstraint && (!overrideAudioDeviceId || audioList[i].value === overrideAudioDeviceId)) {
-			log("Override true");
-			constraint = JSON.parse(JSON.stringify(overrideAudioConstraint));
-		}
+		var deviceId = audioList[i].value;
+		var useOverride = !overrideAudioDeviceId || deviceId === overrideAudioDeviceId;
+		var previous = remainingMicrophones && remainingMicrophones.get(deviceId);
+		var constraint = getAudioInputConstraints(deviceId, useOverride && overrideAudioConstraint, previous, audioList.length > 1);
 
 		if (audioList[i].value && SelectedAudioInputDevices) {
 			if (SelectedAudioInputDevices.indexOf(audioList[i].value) === -1) {
@@ -38775,40 +39338,6 @@ async function getAudioOnly(selector, trackid = null, override = false, requestT
 				}
 				SelectedAudioInputDevices.push(audioList[i].value);
 			}
-		}
-
-		if (session.audioInputChannels) {
-			if (constraint.audio === true) {
-				constraint.audio = {};
-				constraint.audio.channelCount = session.audioInputChannels;
-			} else if (constraint.audio) {
-				constraint.audio.channelCount = session.audioInputChannels;
-			}
-		}
-
-		if (session.micSampleRate) {
-			if (constraint.audio === true) {
-				constraint.audio = {};
-				constraint.audio.sampleRate = parseInt(session.micSampleRate);
-			} else if (constraint.audio) {
-				constraint.audio.sampleRate = parseInt(session.micSampleRate);
-			}
-		}
-
-		if (session.micSampleSize) {
-			if (constraint.audio === true) {
-				constraint.audio = {};
-				constraint.audio.sampleSize = parseInt(session.micSampleSize);
-			} else if (constraint.audio) {
-				constraint.audio.sampleSize = parseInt(session.micSampleSize);
-			}
-		}
-
-		log("CONSTRAINT");
-		log(constraint);
-
-		if (Firefox) {
-			constraint = toFirefoxConstraint(constraint);
 		}
 
 		warnlog("navigator.mediaDevices.getUserMedia starting...");
@@ -38837,6 +39366,18 @@ async function getAudioOnly(selector, trackid = null, override = false, requestT
 				if (requestToken !== null && requestToken !== getAudioUserMediaRequestID) {
 					stream.getTracks().forEach(track => track.stop());
 				} else {
+					if (previous) {
+						var captured = stream.getAudioTracks()[0];
+						if (!captured || captured.readyState !== "live") {
+							stream.getTracks().forEach(track => track.stop());
+							continue;
+						}
+						captured.vdoMicrophoneId = deviceId;
+						captured.vdoMicrophoneSettings = previous.vdoMicrophoneSettings;
+						captured.vdoMicrophoneGain = previous.vdoMicrophoneGain;
+						remainingMicrophones.delete(deviceId);
+					}
+					openedIds.push(deviceId);
 					streams.push(stream);
 				}
 			}
@@ -38857,6 +39398,21 @@ async function getAudioOnly(selector, trackid = null, override = false, requestT
 		return [];
 	}
 
+	if (streams.length > 1 && (openedIds.includes("default") || openedIds.includes("communications"))) {
+		// The system default can move to another selected mic while capture is pending.
+		var used = new Set(openedIds.filter((id, index) => hasLiveAudioTracks(streams[index])));
+		streams = streams.filter(function (stream, index) {
+			if (openedIds[index] !== "default" && openedIds[index] !== "communications") { return true; }
+			var id = getCapturedMicrophoneId(physical, stream.getAudioTracks()[0]);
+			if (!id) { return true; }
+			if (used.has(id)) {
+				stream.getTracks().forEach(track => track.stop());
+				return false;
+			}
+			used.add(id);
+			return true;
+		});
+	}
 	return streams;
 }
 
@@ -39266,6 +39822,10 @@ function reconnectDevices(event) {
 			session.streamSrc.getTracks().forEach(function (track) {
 				if (track.readyState == "ended") {
 					if (track.kind == "audio") {
+						if (hasLiveAudioTracks(session.streamSrc) || canRetryMicrophonesById(session.streamSrc)) {
+							handleAudioTrackEnded();
+							return; // Keep its identity for a retry when this input returns.
+						}
 						lastAudioDevice = track.label;
 					} else if (track.kind == "video") {
 						lastVideoDevice = track.label;
@@ -39275,7 +39835,7 @@ function reconnectDevices(event) {
 				}
 			});
 
-			if (session.streamSrcClone) {
+			if (session.streamSrcClone && session.streamSrcClone !== session.streamSrc) {
 				session.streamSrcClone.getTracks().forEach(function (track) {
 					if (track.readyState == "ended") {
 						log("remove track4");
@@ -39285,7 +39845,7 @@ function reconnectDevices(event) {
 				});
 			}
 
-			if (session.videoElement && session.videoElement.srcObject) {
+			if (session.videoElement && session.videoElement.srcObject && session.videoElement.srcObject !== session.streamSrc) {
 				session.videoElement.srcObject.getTracks().forEach(function (track) {
 					if (track.readyState == "ended") {
 						session.videoElement.srcObject.removeTrack(track);
@@ -39309,13 +39869,13 @@ function reconnectDevices(event) {
 
 	clearTimeout(audioReconnectTimeout);
 	audioReconnectTimeout = null;
-	if (lastAudioDevice) {
+	if (lastAudioDevice && !hasLiveAudioTracks(session.streamSrc) && !canRetryMicrophonesById(session.streamSrc)) {
 		audioReconnectTimeout = setTimeout(function () {
 			// only reconnect same audio device.  If reconnected, clear the disconnected flag.
 			enumerateDevices()
 				.then(gotDevices2)
 				.then(function () {
-					// TODO: check to see if any audio is connected?
+					if (hasLiveAudioTracks(session.streamSrc) || pendingAudioCapture) { return; }
 					var streamConnected = false;
 					var audioSelect = getById("audioSource3").querySelectorAll("input");
 					for (var i = 0; i < audioSelect.length; i++) {
@@ -39486,29 +40046,102 @@ function verifyAndRepairOutboundAudioPeers(context = "audio-reconnect") {
 	}
 }
 
-function handleAudioTrackEnded(event) {
-	errorlog("Audio track ended unexpectedly");
+function canRetryMicrophonesById(source) {
+	if (!source || !navigator.mediaDevices || !("ondevicechange" in navigator.mediaDevices)) { return false; }
+	var tracks = source.getAudioTracks();
+	return tracks.length > 1 && tracks.every(track => track.vdoMicrophoneId);
+}
 
-	// If there's already a reconnection attempt in progress, don't start another one
-	if (session.audioReconnectInProgress) {
+function handleAudioTrackEnded(event) {
+	var source = session.streamSrc;
+	var selective = hasLiveAudioTracks(source) || canRetryMicrophonesById(source);
+	if (event && event.type === "devicechange" && (!selective || !source.getAudioTracks().some(track => track.readyState === "ended"))) { return; }
+	errorlog("Audio track ended unexpectedly");
+	if (hasLiveAudioTracks(source) && !session.disableWebAudio) {
+		for (var id in session.webAudios) {
+			var gains = session.webAudios[id].subGainNodes;
+			if (gains && source.getAudioTracks().some(track => track.readyState === "ended" && track.vdoMicrophoneId && gains[track.id])) {
+				updateMicrophoneSenders(source);
+				break;
+			}
+		}
+	}
+
+	var requestID = getAudioUserMediaRequestID;
+	var pending = session.audioReconnectInProgress;
+	if (pending && pending.source === source && pending.requestID === requestID && (selective || !pending.selective)) {
+		if (event) { pending.devicesChanged = true; }
 		return;
 	}
 
 	let modalID = null;
-	if (!session.cleanOutput) {
+	if (!session.cleanOutput && event && event.type === "ended") {
 		warnUser("Your microphone disconnected. Attempting to reconnect...", 3200);
 	}
 
-	session.audioReconnectInProgress = true;
+	var retry = { source: source, requestID: requestID, selective: selective };
+	session.audioReconnectInProgress = retry;
 
 	// Wait a brief moment to ensure the device has time to be recognized again if it was unplugged/replugged
-	setTimeout(function () {
+	setTimeout(async function () {
+		if (session.audioReconnectInProgress !== retry) { return; }
+		if (source !== session.streamSrc || requestID !== getAudioUserMediaRequestID || pendingAudioCapture) {
+			session.audioReconnectInProgress = false;
+			return;
+		}
+		if (hasLiveAudioTracks(source) || canRetryMicrophonesById(source)) {
+			try {
+				// Listen before enumeration so a replug during enumeration or capture gets another pass.
+				retry.devicesChanged = false;
+				if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) {
+					navigator.mediaDevices.addEventListener("devicechange", handleAudioTrackEnded, { once: true });
+				}
+				var devices = await enumerateDevices();
+				var restored = false;
+				var inputs = devices.filter(device => device.kind === "audioinput");
+				for (var ended of source.getAudioTracks()) {
+					if (session.audioReconnectInProgress !== retry || source !== session.streamSrc || requestID !== getAudioUserMediaRequestID) { return; }
+					if (ended.readyState !== "ended") { continue; }
+					var input = getMicrophoneDevice(inputs, ended);
+					if (!input) { continue; }
+					var active = getRemoteMicrophoneTracks(devices, source.getAudioTracks());
+					if (hasLiveAudioTracks(source)) {
+						if (!active || active[input.deviceId]) { continue; }
+					} else if (!canRetryMicrophonesById(source)) { return; }
+					try {
+						await addMicrophoneTrack(source, devices, input.deviceId, ended);
+						updateMicrophoneSenders(source);
+						restored = true;
+					} catch (e) { warnlog(e); }
+				}
+				if (source === session.streamSrc && requestID === getAudioUserMediaRequestID) {
+					gotDevices2(devices, getRemoteMicrophoneTracks(devices, source.getAudioTracks()));
+					if (restored || (event && event.type === "ended")) {
+						sendMicrophoneUpdates();
+					}
+				}
+			} catch (e) {
+				warnlog(e);
+			} finally {
+				if (session.audioReconnectInProgress === retry) { session.audioReconnectInProgress = false; }
+				if (!session.audioReconnectInProgress && source === session.streamSrc && requestID === getAudioUserMediaRequestID && source.getAudioTracks().some(track => track.readyState === "ended")) {
+					if (retry.devicesChanged || (!hasLiveAudioTracks(source) && !canRetryMicrophonesById(source))) {
+						handleAudioTrackEnded();
+					}
+				}
+			}
+			return;
+		}
 		activatedPreview = false;
 		grabAudio("#audioSource3", null, false);
+		retry.requestID = getAudioUserMediaRequestID;
+		retry.selective = false;
 
 		// Check if reconnection was successful after a delay
 		setTimeout(function () {
+			if (session.audioReconnectInProgress !== retry) { return; }
 			session.audioReconnectInProgress = false;
+			if (source !== session.streamSrc || retry.requestID !== getAudioUserMediaRequestID) { return; }
 
 			closeModal(false, modalID);
 
@@ -39813,7 +40446,12 @@ function obfuscateURL(input) {
 	return output;
 }
 
+function isLocalScreenShareActive() {
+	return !!(session.screenShareState || session.screenStream || (session.screenShareElement && session.screenShareElement.screenSharing));
+}
+
 function notifyOfScreenShare() {
+	pokeAPI("screenShareActive", isLocalScreenShareActive());
 	if (session.notifyScreenShare) {
 		var data = {};
 		data.screenShareState = session.screenShareState;
@@ -39823,6 +40461,43 @@ function notifyOfScreenShare() {
 
 var beforeScreenShare = null; // video
 var screenShareAudioTrack = null;
+function hasPrimaryScreenShare() {
+	if (!session.streamSrc) {
+		return false;
+	}
+	var video = session.streamSrc.getVideoTracks()[0];
+	return !!((video && video.vdoScreenShare) || (screenShareAudioTrack && session.streamSrc.getTrackById(screenShareAudioTrack.id)));
+}
+
+function removePrimaryScreenAudio() {
+	var track = screenShareAudioTrack;
+	screenShareAudioTrack = null;
+	track.removeEventListener("ended", primaryScreenAudioEnded);
+	if (session.streamSrc) {
+		session.streamSrc.removeTrack(track);
+	}
+	if (session.streamSrcClone) {
+		session.streamSrcClone.removeTrack(track);
+	}
+	if (session.videoElement && session.videoElement.srcObject) {
+		session.videoElement.srcObject.removeTrack(track);
+	}
+	track.stop();
+}
+
+function primaryScreenAudioEnded() {
+	if (this !== screenShareAudioTrack || !session.streamSrc || !session.streamSrc.getTrackById(this.id)) {
+		return;
+	}
+	var video = session.streamSrc.getVideoTracks()[0];
+	if (video && video.vdoScreenShare) {
+		removePrimaryScreenAudio();
+		senderAudioUpdate();
+	} else {
+		stopPrimaryScreenShare();
+	}
+}
+
 async function toggleScreenShare(reload = false) {
 	/// &sstype=1
 
@@ -39848,7 +40523,7 @@ async function toggleScreenShare(reload = false) {
 				notifyOfScreenShare();
 
 				getById("screensharebutton").classList.add("green");
-				getById("screensharebutton").ariaPressed = "true";
+				getById("screensharebutton").setAttribute("aria-pressed", "true");
 				enumerateDevices()
 					.then(gotDevices2)
 					.then(function () { });
@@ -39856,7 +40531,7 @@ async function toggleScreenShare(reload = false) {
 		});
 		return;
 	}
-	if (session.screenShareState == false) {
+	if (!session.screenShareState || (session.screenStream && !hasPrimaryScreenShare())) {
 		// adding a screen
 		await grabScreen(quality, true, true).then(res => {
 			if (res != false) {
@@ -39867,7 +40542,7 @@ async function toggleScreenShare(reload = false) {
 				//session.refreshScale();
 
 				getById("screensharebutton").classList.add("green");
-				getById("screensharebutton").ariaPressed = "true";
+				getById("screensharebutton").setAttribute("aria-pressed", "true");
 				enumerateDevices()
 					.then(gotDevices2)
 					.then(function () { });
@@ -39882,114 +40557,86 @@ async function toggleScreenShare(reload = false) {
 			}
 		});
 	} else {
-		// removing a screen  . session.screenShareState already true true  /////////////////////////////////
-
-		session.screenShareState = false;
-		pokeIframeAPI("screen-share-state", session.screenShareState, null, session.streamID);
-		notifyOfScreenShare();
-
-		if (!session.streamSrc) {
-			checkBasicStreamsExist();
-		}
-
-		if (screenShareAudioTrack) {
-			if (session.videoElement && session.videoElement.srcObject) {
-				session.videoElement.srcObject.getAudioTracks().forEach(function (track) {
-					// previous video track; saving it. Must remove the track at some point.
-					if (screenShareAudioTrack.id == track.id) {
-						// since there are more than one audio track, lets see if we can remove JUST the audio track for the screen share.
-						log("remove ss track");
-						session.videoElement.srcObject.removeTrack(track);
-						track.stop();
-					}
-				});
-			}
-
-			if (session.streamSrcClone) {
-				//
-				session.streamSrcClone.getAudioTracks().forEach(function (track) {
-					if (screenShareAudioTrack.id == track.id) {
-						// since there are more than one audio track, lets see if we can remove JUST the audio track for the screen share.
-						log("remove ss track clone");
-						session.streamSrcClone.removeTrack(track);
-						track.stop();
-					}
-				});
-			}
-			if (session.streamSrc) {
-				session.streamSrc.getAudioTracks().forEach(function (track) {
-					// previous video track; saving it. Must remove the track at some point.
-					if (screenShareAudioTrack.id == track.id) {
-						// since there are more than one audio track, lets see if we can remove JUST the audio track for the screen share.
-						log("remove ss track audio");
-						session.streamSrc.removeTrack(track);
-						track.stop();
-					}
-				});
-			}
-
-			session.videoElement.srcObject = outboundAudioPipeline(); // updateREnderOoutput is just for video if videoElement is already activated.
-			screenShareAudioTrack = null;
-			senderAudioUpdate();
-		}
-
-		var addedAlready = false;
-		if (session.streamSrc) {
-			session.streamSrc.getVideoTracks().forEach(function (track) {
-				if (beforeScreenShare && track.id == beforeScreenShare.id) {
-					addedAlready = true;
-				} else {
-					log("remove ss track 44");
-					session.streamSrc.removeTrack(track);
-					track.onended = null;
-					track.stop();
-				}
-			});
-		}
-
-		if (session.streamSrcClone) {
-			session.streamSrcClone.getVideoTracks().forEach(function (track) {
-				if (beforeScreenShare && track.id == beforeScreenShare.id) {
-					//
-				} else {
-					log("remove ss track 45");
-					session.streamSrcClone.removeTrack(track);
-					track.stop();
-				}
-			});
-		}
-
-		if (session.videoElement && session.videoElement.srcObject) {
-			session.videoElement.srcObject.getVideoTracks().forEach(function (track) {
-				if (beforeScreenShare && track.id == beforeScreenShare.id) {
-					addedAlready = true;
-				} else {
-					log("remove ss track 46");
-					session.videoElement.srcObject.removeTrack(track);
-					track.stop();
-				}
-			});
-		}
-
-		getById("screensharebutton").classList.remove("green");
-		getById("screensharebutton").ariaPressed = "false";
-
-		if (beforeScreenShare) {
-			if (addedAlready == false) {
-				session.streamSrc.addTrack(beforeScreenShare); // add back in the video track we had before we started screen sharing.  It should be NULL if we changed the video track else where (such as via the settings). #TODO:
-			}
-		}
-
-		beforeScreenShare = null;
-		updateRenderOutpipe(); // this syncs the video
-
-		toggleSettings(true); // forceShow
-		updateMixer();
+		stopPrimaryScreenShare();
 	}
+}
+
+function stopPrimaryScreenShare(restoreCamera = true) {
+	var video = session.streamSrc && session.streamSrc.getVideoTracks()[0];
+	// A native video-ended event can also disconnect the existing microphone mix.
+	var nativeVideoEnd = video && video.vdoScreenShare && video.readyState === "ended";
+	// Electron can share desktop audio without supplying a screen video track.
+	var audioOnlyCamera = isElectronCaptureApp && !video && screenShareAudioTrack && session.streamSrc ? beforeScreenShare : null;
+	var updateAudio = screenShareAudioTrack || (nativeVideoEnd && session.streamSrc.getAudioTracks().length);
+	if (screenShareAudioTrack) {
+		removePrimaryScreenAudio();
+	}
+	// A camera selected in Settings may already have replaced the screen video.
+	if (video && video.vdoScreenShare) {
+		video.onended = null;
+		session.streamSrc.removeTrack(video);
+		video.stop();
+		var outputs = [session.streamSrcClone, session.videoElement && session.videoElement.srcObject];
+		outputs.forEach(function (stream) {
+			if (stream && stream !== session.streamSrc) {
+				stream.getVideoTracks().forEach(function (track) {
+					stream.removeTrack(track);
+					if (track !== beforeScreenShare) {
+						track.stop();
+					}
+				});
+			}
+		});
+		if (beforeScreenShare) {
+			if (restoreCamera) {
+				session.streamSrc.addTrack(beforeScreenShare);
+			} else {
+				beforeScreenShare.stop();
+			}
+			beforeScreenShare = null;
+		}
+	} else if (audioOnlyCamera) {
+		if (restoreCamera && audioOnlyCamera.readyState === "live") {
+			if (session.videoMuted || session.remoteVideoMuted) {
+				audioOnlyCamera.enabled = false;
+			}
+			session.streamSrc.addTrack(audioOnlyCamera);
+		} else {
+			audioOnlyCamera.stop();
+			audioOnlyCamera = null;
+		}
+		beforeScreenShare = null;
+	}
+	session.screenShareState = !!session.screenStream;
+	pokeIframeAPI("screen-share-state", session.screenShareState, null, session.streamID);
+	notifyOfScreenShare();
+	if (!session.screenStream) {
+		getById("screensharebutton").classList.remove("green");
+		getById("screensharebutton").setAttribute("aria-pressed", "false");
+	}
+
+	if (updateAudio) {
+		senderAudioUpdate();
+	}
+	if (restoreCamera) {
+		updateRenderOutpipe();
+		if (audioOnlyCamera) {
+			if (session.videoMuted || session.remoteVideoMuted) {
+				// Updating the video sender can re-enable its track.
+				audioOnlyCamera.enabled = false;
+			} else {
+				session.sendMessage({ videoMuted: false });
+			}
+		}
+		toggleSettings(true);
+	}
+	updateMixer();
 }
 
 var ipcRenderer = false;
 var ElectronDesktopCapture = false;
+var isElectronCaptureApp = false;
+var electronHostDisplayMedia = null;
 var electronAppAudioInstance = null;
 var electronAppAudioSupportChecked = false;
 var electronAppAudioSupported = false;
@@ -40517,12 +41164,28 @@ async function createElectronDesktopAudioStream() {
 
 if (navigator.userAgent.toLowerCase().indexOf(" electron/") > -1) {
 	// this enables Screen Capture in Electron
+	isElectronCaptureApp = / (?:elecap|VDON\.Electron\.Capture\.App)\//i.test(navigator.userAgent) ||
+		!!(window.electronApi && typeof window.electronApi.exposeDoSomethingInWebApp === "function" && typeof window.electronApi.updateVersion === "function");
+	if (!isElectronCaptureApp && navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === "function") {
+		electronHostDisplayMedia = navigator.mediaDevices.getDisplayMedia;
+	}
 	try {
 		if (!ipcRenderer) {
 			ipcRenderer = require("electron").ipcRenderer;
 		}
+		if (!ipcRenderer || typeof ipcRenderer.sendSync !== "function") {
+			throw new Error("Electron capture IPC is unavailable");
+		}
 
-		window.navigator.mediaDevices.getDisplayMedia = (constraints = false) => {
+		window.navigator.mediaDevices.getDisplayMedia = async constraints => {
+			if (electronHostDisplayMedia) {
+				try {
+					return await electronHostDisplayMedia.call(navigator.mediaDevices, constraints);
+				} catch (err) {
+					// Older wrappers may only implement the getSources IPC picker.
+					if (err.name !== "NotSupportedError") throw err;
+				}
+			}
 			return new Promise(async (resolve, reject) => {
 				try {
 					if (session.autostart) {
@@ -40877,35 +41540,44 @@ if (navigator.userAgent.toLowerCase().indexOf(" electron/") > -1) {
 		};
 		ElectronDesktopCapture = true;
 	} catch (e) {
-		warnlog("Couldn't load electron's screen capture. Elevate the app's permission to allow it (right-click?)");
+		if (isElectronCaptureApp) warnlog("Couldn't load electron's screen capture. Elevate the app's permission to allow it (right-click?)");
 	}
+}
+
+function warnScreenShareUnsupported(desktopMessage = false) {
+	setTimeout(function () {
+		if (iOS || iPad) {
+			// The native app requires iOS 15. Older devices can share through a computer.
+			var message = SafariVersion && SafariVersion < 15 ? "ios-no-screen-share" : "ios-screen-share-options";
+			warnUser(getTranslation(message), false, false);
+		} else if (Android) {
+			warnUser(getTranslation("android-no-screen-share"), false, false);
+		} else if (session.mobile) {
+			warnUser(getTranslation("mobile-no-screen-share"), false, false);
+		} else {
+			warnUser(getTranslation(desktopMessage || "no-screen-share-supported"), false, !desktopMessage);
+		}
+	}, 1);
+}
+
+function electronScreenShareCancelled(err) {
+	// Electron Capture's Cancel button rejects with null. A host picker can return AbortError.
+	return (ElectronDesktopCapture && err === null) || (electronHostDisplayMedia && err && err.name === "AbortError");
 }
 
 async function grabScreen(quality = 0, audio = true, videoOnEnd = false) {
 	if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
 		if (!session.cleanOutput) {
-			setTimeout(function () {
-				if (iOS || iPad) {
-					warnUser(getTranslation("ios-no-screen-share"), false, false);
-				} else if (session.mobile) {
-					warnUser(getTranslation("mobile-no-screen-share"), false, false);
-				} else if (Firefox && !session.mobile) {
-					warnUser(getTranslation("no-screen-share-supported-firefox"), false, false);
-				} else {
-					warnUser(getTranslation("no-screen-share-supported"), false, false);
-				}
-			}, 1);
+			warnScreenShareUnsupported(Firefox ? "no-screen-share-supported-firefox" : "no-screen-share-supported");
 		}
 		return false;
 	}
 
-	if (navigator.userAgent.toLowerCase().indexOf(" electron/") > -1) {
-		if (!ElectronDesktopCapture) {
-			if (!session.cleanOutput) {
-				warnUser("Enable Elevated Privileges to allow screen-sharing. (right click this window to see that option)");
-			}
-			return false;
+	if (isElectronCaptureApp && !ElectronDesktopCapture) {
+		if (!session.cleanOutput) {
+			warnUser("Enable Elevated Privileges to allow screen-sharing. (right click this window to see that option)");
 		}
+		return false;
 	}
 
 	var video = {};
@@ -41056,6 +41728,17 @@ async function grabScreen(quality = 0, audio = true, videoOnEnd = false) {
 	}
 
 	var wasDisabled = true;
+	var previousVideo = (session.streamSrc && session.streamSrc.getVideoTracks()[0]) || null;
+	var replacingScreen = previousVideo && previousVideo.vdoScreenShare;
+	var previousScreenAudio = screenShareAudioTrack;
+
+	function sourceChanged() {
+		var currentVideo = (session.streamSrc && session.streamSrc.getVideoTracks()[0]) || null;
+		if (!session.pcs || session.taintedSession === true) {
+			return true; // Hung up while the picker was open.
+		}
+		return currentVideo !== previousVideo || screenShareAudioTrack !== previousScreenAudio || (replacingScreen && previousVideo.readyState === "ended");
+	}
 
 	return navigator.mediaDevices
 		.getDisplayMedia(constraints)
@@ -41084,15 +41767,35 @@ async function grabScreen(quality = 0, audio = true, videoOnEnd = false) {
 				errorlog(e);
 			}
 
+			// The user may have stopped sharing while the replacement picker was open.
+			var screenVideo = stream.getVideoTracks()[0];
+			if (sourceChanged() || (replacingScreen && (!screenVideo || screenVideo.readyState === "ended"))) {
+				stream.getTracks().forEach(function (track) {
+					track.stop();
+				});
+				return false;
+			}
+
+			// Reselecting Electron desktop audio keeps the same saved camera.
+			if (!previousVideo && !(isElectronCaptureApp && previousScreenAudio)) {
+				beforeScreenShare = null;
+			}
 			try {
 				if (session.streamSrc) {
 					session.streamSrc.getVideoTracks().forEach(function (track) {
-						//track.stop();
-						beforeScreenShare = track;
+						if (track.vdoScreenShare) {
+							track.onended = null;
+							track.stop();
+						} else {
+							beforeScreenShare = track;
+						}
 						session.streamSrc.removeTrack(track);
 						wasDisabled = false; //
 						log("stopping video track");
 					});
+					if (previousScreenAudio) {
+						removePrimaryScreenAudio();
+					}
 					if (session.streamSrcClone) {
 						session.streamSrcClone.getVideoTracks().forEach(function (track) {
 							log("remove ss track clone 11");
@@ -41118,85 +41821,12 @@ async function grabScreen(quality = 0, audio = true, videoOnEnd = false) {
 			}
 
 			try {
-				stream.getVideoTracks()[0].onended = function (e) {
-					// if screen share stops,
-					warnlog(e);
-
-					if (session.streamSrc) {
-						session.streamSrc.getVideoTracks().forEach(function (track) {
-							session.streamSrc.removeTrack(track);
-							track.stop();
-							log("stopping video track 3");
-							if (beforeScreenShare && beforeScreenShare.id == track.id) {
-								beforeScreenShare.stop();
-								beforeScreenShare = null;
-							}
-						});
+				screenVideo.vdoScreenShare = true;
+				screenVideo.onended = function (e) {
+					if (!session.streamSrc || !session.streamSrc.getTrackById(this.id)) {
+						return;
 					}
-
-					if (session.streamSrcClone) {
-						session.streamSrcClone.getVideoTracks().forEach(function (track) {
-							session.streamSrcClone.removeTrack(track);
-							log("remove ss track clone 14");
-							track.stop();
-						});
-					}
-
-					if (session.videoElement && session.videoElement.srcObject) {
-						session.videoElement.srcObject.getVideoTracks().forEach(function (track) {
-							session.videoElement.srcObject.removeTrack(track);
-							track.stop();
-							log("stopping video track 4");
-						});
-					} else {
-						//session.videoElement.srcObject = createMediaStream();
-						session.videoElement.srcObject = outboundAudioPipeline();
-					}
-
-					if (screenShareAudioTrack) {
-						if (session.streamSrc) {
-							session.streamSrc.getAudioTracks().forEach(function (track) {
-								// previous video track; saving it. Must remove the track at some point.
-								if (screenShareAudioTrack.id == track.id) {
-									// since there are more than one audio track, lets see if we can remove JUST the audio track for the screen share.
-									session.streamSrc.removeTrack(track);
-									track.stop();
-								}
-							});
-						}
-						if (session.streamSrcClone) {
-							session.streamSrcClone.getAudioTracks().forEach(function (track) {
-								// previous video track; saving it. Must remove the track at some point.
-								if (screenShareAudioTrack.id == track.id) {
-									// since there are more than one audio track, lets see if we can remove JUST the audio track for the screen share.
-									session.streamSrcClone.removeTrack(track);
-									log("remove ss track 21");
-									track.stop();
-								}
-							});
-						}
-						screenShareAudioTrack = null;
-						senderAudioUpdate();
-					}
-
-					session.screenShareState = false;
-					pokeIframeAPI("screen-share-state", session.screenShareState, null, session.streamID);
-					notifyOfScreenShare();
-
-					getById("screensharebutton").classList.remove("green");
-					getById("screensharebutton").ariaPressed = "false";
-
-					if (videoOnEnd == true) {
-						if (beforeScreenShare) {
-							session.streamSrc.addTrack(beforeScreenShare); // updateRenderOutpipe
-							beforeScreenShare = null;
-						}
-						updateRenderOutpipe();
-						toggleSettings(true); // forceshow
-					} else {
-						//session.refreshScale(); // since updateREnderOutput already has htis.
-					}
-					updateMixer();
+					stopPrimaryScreenShare(videoOnEnd);
 				};
 			} catch (e) {
 				log("No Video selected; screensharing?");
@@ -41206,6 +41836,9 @@ async function grabScreen(quality = 0, audio = true, videoOnEnd = false) {
 				addScreenDevices(track);
 				session.streamSrc.addTrack(track, stream); // Lets not add the audio to this preview; echo can be annoying
 			});
+			if (previousScreenAudio || (replacingScreen && stream.getAudioTracks().length)) {
+				session.videoElement.srcObject = outboundAudioPipeline();
+			}
 			updateRenderOutpipe();
 
 			if (wasDisabled && stream.getVideoTracks().length && !session.videoMuted) {
@@ -41214,8 +41847,11 @@ async function grabScreen(quality = 0, audio = true, videoOnEnd = false) {
 				session.sendMessage(msg);
 			}
 
-			if (stream.getAudioTracks().length) {
-				screenShareAudioTrack = stream.getAudioTracks()[0];
+			if (previousScreenAudio || stream.getAudioTracks().length) {
+				screenShareAudioTrack = stream.getAudioTracks()[0] || null;
+				if (screenShareAudioTrack) {
+					screenShareAudioTrack.addEventListener("ended", primaryScreenAudioEnded);
+				}
 				senderAudioUpdate();
 			}
 
@@ -41226,7 +41862,8 @@ async function grabScreen(quality = 0, audio = true, videoOnEnd = false) {
 
 			return true;
 		})
-		.catch(function (err) {
+		.catch(async function (err) {
+			if (electronScreenShareCancelled(err)) return false;
 			errorlog(err);
 			errorlog(err.name);
 			if (err.name == "NotAllowedError" || err.name == "PermissionDeniedError") {
@@ -41236,19 +41873,14 @@ async function grabScreen(quality = 0, audio = true, videoOnEnd = false) {
 				}
 			} else {
 				if (audio == true) {
-					if (err.name == "NotReadableError") {
-						if (!session.cleanOutput) {
-							warnUser(getTranslation("change-audio-output-device"), false, false);
-						}
-						setTimeout(function () {
-							grabScreen(quality, false);
-						}, 1);
-						return false;
-					} else {
-						setTimeout(function () {
-							grabScreen(quality, false);
-						}, 1);
+					if (err.name == "NotReadableError" && !session.cleanOutput) {
+						warnUser(getTranslation("change-audio-output-device"), false, false);
 					}
+					await new Promise(resolve => setTimeout(resolve, 1));
+					if (sourceChanged()) {
+						return false;
+					}
+					return grabScreen(quality, false, videoOnEnd);
 				}
 				if (!session.cleanOutput) {
 					setTimeout(
@@ -41434,9 +42066,7 @@ function toggleRoomSettings() {
 		var modalTemplate = `<div id="modalBackdrop" style="z-index:24"></div>`;
 		//	document.body.insertAdjacentHTML("beforeend", modalTemplate); // Insert modal at body end
 		//	document.getElementById("modalBackdrop").addEventListener("click", toggleRoomSettings);
-		getById("trbSettingInput").value = session.totalRoomBitrate;
-		getById("trbSettingInputManual").value = session.totalRoomBitrate;
-		getById("trbSettingInputFeedback").innerHTML = session.totalRoomBitrate;
+		updateRoomBitrateControls();
 
 		if (session.limitTotalBitrate !== false) {
 			getById("ltbSettingInputManual").value = session.limitTotalBitrate;
@@ -41463,17 +42093,111 @@ function changeLTB(ele) {
 	session.limitTotalBitrateGuests();
 }
 
-function changeTRB(ele) {
-	session.totalRoomBitrate = parseInt(ele.value);
-	session.totalRoomBitrate_userSet = true;
-	var msg = {};
-	msg.directorSettings = {};
-	msg.directorSettings.totalRoomBitrate = session.totalRoomBitrate;
-	session.sendMessage(msg);
-	pokeIframeAPI("total-room-bitrate", session.totalRoomBitrate);
+function updateRoomBitrateControls() {
+	var slider = getById("trbSettingInput");
+	if (session.totalRoomBitrate > slider.max) {
+		slider.max = session.totalRoomBitrate;
+	}
+	slider.value = session.totalRoomBitrate;
+	getById("trbSettingInputManual").value = session.totalRoomBitrate;
+	getById("trbSettingInputFeedback").textContent = session.totalRoomBitrate;
 }
 
-function sendMediaDevices(UUID) {
+function changeTRB(bitrate) {
+	if (Number.isSafeInteger(bitrate) && bitrate >= 0) {
+		if (session.directorUUID && session.directorUUID !== session.UUID) {
+			session.sendRequest({ requestRoomBitrate: bitrate }, session.directorUUID);
+		} else if (session.directorState !== false) {
+			session.totalRoomBitrate = bitrate;
+			session.totalRoomBitrate_userSet = true;
+			session.sendMessage({ directorSettings: { totalRoomBitrate: bitrate } });
+			pokeIframeAPI("total-room-bitrate", bitrate);
+		}
+	}
+	updateRoomBitrateControls(); // Co-directors show the current value until the main director confirms.
+}
+
+function getMicrophoneAliasMatches(physical, groupId, label) {
+	var matches = physical.filter(device => groupId && device.groupId === groupId);
+	if (matches.length === 1) { return matches; }
+	label = normalizeAudioAliasLabel(label);
+	var named = (matches.length ? matches : physical).filter(device => label && normalizeAudioAliasLabel(device.label) === label);
+	return named.length ? named : matches;
+}
+
+function getCapturedMicrophoneId(physical, track) {
+	if (!track || track.readyState === "ended") { return; }
+	var settings = track.getSettings ? track.getSettings() : {};
+	if (settings.deviceId && settings.deviceId !== "default" && settings.deviceId !== "communications") { return settings.deviceId; }
+	if (!settings.groupId) { return; }
+	var matches = getMicrophoneAliasMatches(physical, settings.groupId, track.label);
+	if (matches.length === 1 && matches[0].groupId === settings.groupId) { return matches[0].deviceId; }
+}
+
+function getMicrophoneDevice(inputs, track) {
+	var settings = track.getSettings ? track.getSettings() : {};
+	var deviceId = settings.deviceId || track.vdoMicrophoneId;
+	if (deviceId) {
+		var input = inputs.find(device => device.deviceId === deviceId);
+		if (input || track.readyState === "ended") { return input; }
+	}
+	if (track.label) {
+		var named = inputs.filter(device => device.label === track.label);
+		if (named.length > 1 && settings.groupId) { named = named.filter(device => device.groupId === settings.groupId); }
+		if (named.length === 1) { return named[0]; }
+	}
+}
+
+function getRemoteMicrophoneTracks(devices, tracks, removeId = false) {
+	var inputs = devices.filter(device => device && device.kind === "audioinput" && device.deviceId && device.groupId !== "asio");
+	var physical = inputs.filter(device => device.deviceId !== "default" && device.deviceId !== "communications");
+	if (!physical.length) { return; }
+	var state = Object.create(null);
+	for (var device of physical) {
+		state[device.deviceId] = false;
+	}
+
+	var active = false;
+	var disconnected;
+	for (var track of tracks) {
+		if (track.readyState === "ended") {
+			if (removeId && track.vdoMicrophoneId === removeId) { disconnected = track; }
+			continue;
+		}
+		var input = getMicrophoneDevice(inputs, track);
+		if (!input) { return; }
+		var physicalId = input.deviceId;
+		// Only the system aliases can stand for a different device ID.
+		if (input.deviceId === "default" || input.deviceId === "communications") {
+			physicalId = getCapturedMicrophoneId(physical, track);
+			if (!physicalId) {
+				var matches = getMicrophoneAliasMatches(physical, input.groupId, input.label);
+				if (matches.length !== 1) { return; }
+				physicalId = matches[0].deviceId;
+			}
+		}
+		if (state[physicalId] !== false) { return; } // Two live tracks already refer to this input.
+		if (physicalId !== input.deviceId) { delete state[physicalId]; }
+		state[input.deviceId] = track;
+		active = true;
+	}
+	if (active) {
+		// A removal also cancels a pending retry for this input.
+		if (disconnected && !state[removeId]) { state[removeId] = disconnected; }
+		return state;
+	}
+}
+
+function sendMicrophoneUpdates(exceptUUID = false, subscribedOnly = false) {
+	for (var UUID of session.directorList) {
+		var pc = session.pcs[UUID];
+		if (UUID !== exceptUUID && pc && pc.requestedAudioSettings && (!subscribedOnly || pc.requestedMicrophoneUpdates)) {
+			sendMediaDevices(UUID, true, !!pc.requestedMicrophoneUpdates);
+		}
+	}
+}
+
+function sendMediaDevices(UUID, microphonesOnly = false, includeAudioOptions = false) {
 	enumerateDevices().then(async function (deviceInfos) {
 		// Add ASIO devices if available (Windows only via Electron Capture)
 		try {
@@ -41496,7 +42220,25 @@ function sendMediaDevices(UUID) {
 		}
 		var data = {};
 		data.UUID = UUID;
-		data.mediaDevices = deviceInfos;
+		if (microphonesOnly) {
+			if (session.directorList.indexOf(UUID) === -1 || !session.pcs[UUID] || !session.pcs[UUID].requestedAudioSettings) { return; }
+			if (includeAudioOptions && !session.pcs[UUID].requestedMicrophoneUpdates) { return; }
+			data.microphoneDevices = deviceInfos.filter(device => device && device.kind === "audioinput");
+		} else {
+			data.mediaDevices = deviceInfos;
+		}
+		try {
+			var tracks = session.streamSrc && getRemoteMicrophoneTracks(deviceInfos, session.streamSrc.getAudioTracks());
+			if (tracks) {
+				data.activeMicrophones = Object.create(null);
+				if (microphonesOnly) { data.microphoneTrackIds = Object.create(null); }
+				for (var id in tracks) {
+					data.activeMicrophones[id] = !!tracks[id];
+					if (microphonesOnly && tracks[id]) { data.microphoneTrackIds[id] = tracks[id].id; }
+				}
+			}
+			if (includeAudioOptions) { data.audioOptions = listAudioSettingsPrep(UUID); }
+		} catch (e) { warnlog(e); }
 		session.sendMessage(data, data.UUID);
 	});
 }
@@ -41639,78 +42381,151 @@ function changeVideoDeviceById(deviceId, UUID = false, includeDevices = true) {
 		});
 }
 
-function changeAudioDeviceById(deviceId, UUID = false) {
-	enumerateDevices()
-		.then(gotDevices2)
-		.then(function () {
-			var audioSelect = document.getElementById("audioSource3").querySelectorAll("input");
-			var matched = false;
-			var exists = false;
-			for (var i = 0; i < audioSelect.length; i++) {
-				if (audioSelect[i].value == deviceId) {
-					exists = true;
-					if (audioSelect[i].checked) {
-						matched = true;
-					}
-				}
-			}
+async function addMicrophoneTrack(source, devices, deviceId, ended) {
+	var requestID = getAudioUserMediaRequestID;
+	var stream = await navigator.mediaDevices.getUserMedia(getAudioInputConstraints(deviceId, false, ended, true));
+	try {
+		var track = stream.getAudioTracks()[0];
+		var tracks = source.getAudioTracks();
+		var state = track && getRemoteMicrophoneTracks(devices, tracks.concat(track));
+		var canAdd = hasLiveAudioTracks(source) || (ended && canRetryMicrophonesById(source));
+		if (source !== session.streamSrc || requestID !== getAudioUserMediaRequestID || !canAdd || !state || state[deviceId] !== track || (ended && !tracks.includes(ended))) {
+			throw new Error("Microphone selection changed");
+		}
+		// Some browsers clear getSettings() after disconnect. Keep the verified ID for each selected mic.
+		for (var id in state) {
+			if (!state[id]) { continue; }
+			state[id].vdoMicrophoneId = id;
+			if (!state[id].onended) { state[id].onended = handleAudioTrackEnded; }
+		}
+		if (ended) {
+			track.vdoMicrophoneSettings = ended.vdoMicrophoneSettings;
+			track.vdoMicrophoneGain = ended.vdoMicrophoneGain;
+		}
+		source.addTrack(track);
+		for (var previous of tracks) {
+			if (previous.readyState !== "ended") { continue; }
+			var device = getMicrophoneDevice(devices, previous);
+			if (previous === ended || (device && device.deviceId === deviceId)) { source.removeTrack(previous); }
+		}
+	} catch (e) {
+		stream.getTracks().forEach(track => track.stop());
+		throw e;
+	}
+	pokeIframeAPI("local-microphone-event");
+}
 
-			if (exists) {
-				if (matched) {
-					//  this is just refreshing the device.
-					activatedPreview = false;
-					//grabAudio("#audioSource3", UUID);
-					acknowledgeMediaDeviceChange(function () {
-						return grabAudio("#audioSource3", null, false, UUID);
-					}, UUID, "microphone", deviceId);
-				} else if (UUID && !session.consent) {
-					window.focus();
-					confirmAlt("Allow the director to change your audio mic source?").then(res => {
-						if (res) {
-							//	enumerateDevices().then(gotDevices2).then(function() {
-							var audioSelect = document.getElementById("audioSource3").querySelectorAll("input");
-							for (var i = 0; i < audioSelect.length; i++) {
-								if (audioSelect[i].value == deviceId) {
-									audioSelect[i].checked = true;
-								} else {
-									audioSelect[i].checked = false;
-								}
-							}
-							activatedPreview = false;
-							acknowledgeMediaDeviceChange(function () {
-								return grabAudio("#audioSource3", null, false, UUID);
-							}, UUID, "microphone", deviceId);
-							//	});
-						} else {
-							try {
-								var data = {};
-								data.UUID = UUID;
-								data.rejected = "changeMicrophone";
-								session.sendMessage(data, data.UUID);
-								sendMediaDeviceChangeAck(UUID, "microphone", false, deviceId, "Guest rejected microphone change");
-							} catch (e) { }
-						}
-					});
-				} else {
-					//enumerateDevices().then(gotDevices2).then(function() {
-					var audioSelect = document.getElementById("audioSource3").querySelectorAll("input");
-					for (var i = 0; i < audioSelect.length; i++) {
-						if (audioSelect[i].value == deviceId) {
-							audioSelect[i].checked = true;
-						} else {
-							audioSelect[i].checked = false;
-						}
-					}
-					activatedPreview = false;
-					acknowledgeMediaDeviceChange(function () {
-						return grabAudio("#audioSource3", null, false, UUID);
-					}, UUID, "microphone", deviceId);
-					//	});
-				}
-			} else {
-				sendMediaDeviceChangeAck(UUID, "microphone", false, deviceId, "Microphone not found");
+function updateMicrophoneSenders(source, UUID = false) {
+	// The preview cleanup must only stop tracks it owns.
+	if (session.streamSrcClone === source) {
+		session.streamSrcClone = null;
+	} else if (session.streamSrcClone) {
+		for (var original of source.getTracks()) {
+			if (session.streamSrcClone.getTrackById(original.id) === original) {
+				session.streamSrcClone.removeTrack(original);
 			}
-		});
+		}
+	}
+	senderAudioUpdate(UUID);
+}
+
+async function changeAudioDeviceById(deviceId, UUID = false, enabled) {
+	try {
+		var toggle = enabled !== undefined;
+		var director = toggle && session.directorList.includes(UUID) && session.pcs[UUID];
+		var supportsMicrophoneUpdates = director && "requestedMicrophoneUpdates" in director;
+		var devices = await enumerateDevices();
+		var prompt = "Allow the director to change your audio mic source?";
+		var refresh = false;
+		if (toggle) {
+			var source = session.streamSrc;
+			var removeId = enabled === false && deviceId;
+			var state = source && getRemoteMicrophoneTracks(devices, source.getAudioTracks(), removeId);
+			if (typeof enabled !== "boolean" || !state || !(deviceId in state)) {
+				throw new Error("Microphone selection changed");
+			}
+			if (!!state[deviceId] === enabled) {
+				sendMediaDeviceChangeAck(UUID, "microphone", true, deviceId, false, false);
+				return;
+			}
+			var device = devices.find(input => input.kind === "audioinput" && input.deviceId === deviceId);
+			var label = device ? device.label : state[deviceId].label;
+			prompt = getTranslation(enabled ? "add-microphone" : "remove-microphone") + "?<br>" + escapeHtml(label || deviceId);
+		} else {
+			gotDevices2(devices);
+			var mic = Array.from(getById("audioSource3").querySelectorAll("input")).find(input => input.value == deviceId);
+			if (!mic) {
+				sendMediaDeviceChangeAck(UUID, "microphone", false, deviceId, "Microphone not found");
+				return;
+			}
+			refresh = mic.checked;
+		}
+
+		if (UUID && !session.consent && !refresh) {
+			window.focus();
+			var declined = !await confirmAlt(prompt);
+			if (declined) {
+				session.sendMessage({ UUID: UUID, rejected: "changeMicrophone" }, UUID);
+				sendMediaDeviceChangeAck(UUID, "microphone", false, deviceId, "Guest rejected microphone change");
+				return;
+			}
+			if (toggle) {
+				// Inputs can be unplugged or changed locally while the prompt is open.
+				devices = await enumerateDevices();
+				source = session.streamSrc;
+				state = source && getRemoteMicrophoneTracks(devices, source.getAudioTracks(), removeId);
+			}
+		}
+
+		if (toggle) {
+			if (!state || !(deviceId in state) || (!enabled && !Object.keys(state).some(id => id !== deviceId && state[id]))) {
+				throw new Error("Microphone selection changed");
+			}
+			if (!!state[deviceId] !== enabled) {
+				var requestID = getAudioUserMediaRequestID;
+				var pending = session.addingRemoteMicrophone;
+				if (pending && pending.source === source && pending.requestID === requestID) { throw new Error("Microphone change already in progress"); }
+				if (enabled) {
+					var adding = { source: source, requestID: requestID };
+					session.addingRemoteMicrophone = adding;
+					await addMicrophoneTrack(source, devices, deviceId);
+				} else {
+					source.removeTrack(state[deviceId]);
+					state[deviceId].stop();
+				}
+				updateMicrophoneSenders(source, supportsMicrophoneUpdates ? false : UUID);
+				sendMicrophoneUpdates(UUID, true);
+			}
+			var live = getRemoteMicrophoneTracks(devices, source.getAudioTracks());
+			if (!live || !!live[deviceId] !== enabled) { throw new Error("Microphone change failed"); }
+			gotDevices2(devices, live);
+			SelectedAudioInputDevices = Object.keys(live).filter(id => live[id]);
+			sendMediaDeviceChangeAck(UUID, "microphone", true, deviceId, false, false);
+			return;
+		}
+
+		if (!refresh) {
+			for (var input of getById("audioSource3").querySelectorAll("input")) {
+				input.checked = input.value == deviceId;
+			}
+		}
+		activatedPreview = false;
+		acknowledgeMediaDeviceChange(function () {
+			return grabAudio("#audioSource3", null, false, UUID);
+		}, UUID, "microphone", deviceId);
+	} catch (e) {
+		sendMediaDeviceChangeAck(UUID, "microphone", false, deviceId, e.message || "Microphone change failed");
+	} finally {
+		if (adding && session.addingRemoteMicrophone === adding) { session.addingRemoteMicrophone = false; }
+		// A mic change should preserve pending camera and speaker choices in the director panel.
+		if (UUID && toggle && !declined) {
+			if (!supportsMicrophoneUpdates) {
+				sendMediaDevices(UUID);
+			} else if (director.requestedMicrophoneUpdates) {
+				sendMediaDevices(UUID, true, true);
+			}
+		}
+	}
 }
 
 function acknowledgeSpeakerOutputChange(UUID, deviceId, onSuccess = false) {
@@ -41894,6 +42709,7 @@ function checkBasicStreamsExist() {
 
 var getUserMediaRequestID = 0;
 var getAudioUserMediaRequestID = 0;
+var pendingAudioCapture = null;
 var grabVideoUserMediaTimeout = null;
 var grabVideoTimer = null;
 
@@ -41911,6 +42727,10 @@ async function grabVideo(quality = 0, eleName = "previewWebcam", selector = "sel
 
 	activatedPreview = true;
 	log("Grabbing video: " + quality);
+	if (beforeScreenShare) {
+		beforeScreenShare.stop();
+		beforeScreenShare = null;
+	}
 	if (grabVideoTimer) {
 		clearTimeout(grabVideoTimer);
 	}
@@ -42174,14 +42994,11 @@ async function grabVideo(quality = 0, eleName = "previewWebcam", selector = "sel
 					max: 30
 				};
 			}
-		} else if (
-			videoSelect.options[videoSelect.selectedIndex] &&
-			(videoSelect.options[videoSelect.selectedIndex].text.toLowerCase().includes("ndi video") ||
-			videoSelect.options[videoSelect.selectedIndex].text.toLowerCase().startsWith("ndi "))
-		) {
-
-			// NDI does not like "EXACT"
-			constraints.video.deviceId = videoSelect.value; // NDI is fucked up
+		} else if (videoSelect.options[videoSelect.selectedIndex] && videoSelect.options[videoSelect.selectedIndex].text.includes("NDI Video")) {
+			// Legacy "NDI Video" cameras can fail to open with an exact device ID.
+			// Do not use the broader NDI name check from mirroring here. With a preferred ID,
+			// Chrome can open output 1 when the user selects "NDI Webcam Video 2".
+			constraints.video.deviceId = videoSelect.value;
 		} else {
 			constraints.video.deviceId = {
 				exact: videoSelect.value
@@ -42801,7 +43618,7 @@ function updateRenderOutpipe() {
 	if (session.streamSrc) {
 		var tracks = session.streamSrc.getVideoTracks();
 
-		if (!tracks.length || session.videoMuted) {
+		if (!tracks.length || (session.videoMuted && !keepSegmentationOnMute())) {
 			tracks = setAvatarImage(tracks);
 			if (tracks.length) {
 				if (tracks.length && !session.cleanOutput && !session.cleanish) {
@@ -42827,6 +43644,10 @@ function updateRenderOutpipe() {
 				getById("mutevideobutton").classList.add("hidden");
 			}
 		} else if (tracks.length) {
+			if (session.avatar && session.avatar.timer) {
+				clearInterval(session.avatar.timer);
+				session.avatar.timer = null;
+			}
 			applyMirror(session.mirrorExclude || session.screenShareState);
 			tracks.forEach(function (track) {
 				track = applyEffects(track); // updates with the correct track session.streamSrc
@@ -42972,7 +43793,7 @@ function pushOutVideoTrack(track) {
 	session.refreshScale();
 }
 
-async function grabAudio(selector = "#audioSource", trackid = null, override = false, callbackUUID = false, callback = false, preserveSelectedAudio = false) {
+async function grabAudio(selector = "#audioSource", trackid = null, override = false, callbackUUID = false, callback = false, preserveSelectedAudio = false, microphones = null) {
 	// trackid is the excluded track , callback is UUID
 
 	if (activatedPreview == true) {
@@ -42982,6 +43803,28 @@ async function grabAudio(selector = "#audioSource", trackid = null, override = f
 	activatedPreview = true;
 	getAudioUserMediaRequestID += 1;
 	var gumAudioID = getAudioUserMediaRequestID;
+	var source = session.streamSrc;
+	var remainingMicrophones = null;
+	if (microphones) {
+		remainingMicrophones = new Map();
+		for (var id in microphones) {
+			if (microphones[id]) { remainingMicrophones.set(id, microphones[id]); }
+		}
+		var retryMissing = canRetryMicrophonesById(source);
+		if (retryMissing) {
+			for (var mic of source.getAudioTracks()) {
+				if (mic.readyState === "ended") { remainingMicrophones.set(mic.vdoMicrophoneId, mic); }
+			}
+		}
+	} else if (!override && source) {
+		// A local selection can reopen a mic the guest kept checked.
+		for (var mic of source.getAudioTracks()) {
+			if (mic.vdoMicrophoneId && (mic.vdoMicrophoneSettings || typeof mic.vdoMicrophoneGain === "number")) {
+				if (!remainingMicrophones) { remainingMicrophones = new Map(); }
+				remainingMicrophones.set(mic.vdoMicrophoneId, mic);
+			}
+		}
+	}
 	log("TRACK EXCLUDED:" + trackid);
 
 	try {
@@ -43109,7 +43952,13 @@ async function grabAudio(selector = "#audioSource", trackid = null, override = f
 		errorlog(e);
 	}
 
-	var streams = await getAudioOnly(selector, trackid, override, gumAudioID, preserveSelectedAudio); // Get audio streams
+	var capture = getAudioOnly(selector, trackid, override, gumAudioID, preserveSelectedAudio, remainingMicrophones);
+	pendingAudioCapture = capture;
+	try {
+		var streams = await capture;
+	} finally {
+		if (pendingAudioCapture === capture) { pendingAudioCapture = null; }
+	}
 
 	if (gumAudioID !== getAudioUserMediaRequestID) {
 		try {
@@ -43136,7 +43985,8 @@ async function grabAudio(selector = "#audioSource", trackid = null, override = f
 					}
 					session.streamSrc.addTrack(track); // add video track to the preview video
 
-					track.onended = handleAudioTrackEnded; // Add event listener for track end
+					track.onended = handleAudioTrackEnded;
+					if (track.getSettings) { track.vdoMicrophoneId = track.getSettings().deviceId || track.vdoMicrophoneId; }
 
 					log("ok?");
 					// applySavedAudioSettings(track); ## this doesn't work as echo-cancellation(+) needs to be applied via getuserMedia only.
@@ -43155,11 +44005,18 @@ async function grabAudio(selector = "#audioSource", trackid = null, override = f
 		}
 	}
 
+	if (retryMissing && remainingMicrophones.size && source === session.streamSrc) {
+		// Only this selection-preserving capture can resume inputs it failed to reopen.
+		for (var missing of remainingMicrophones.values()) { source.addTrack(missing); }
+		handleAudioTrackEnded();
+	}
+
 	if (callback) {
 		callback();
 	}
 
 	senderAudioUpdate(callbackUUID);
+	sendMicrophoneUpdates(callbackUUID, true);
 
 	try {
 		if (session.streamSrc && session.streamSrc.getVideoTracks && session.streamSrc.getVideoTracks().length) {
@@ -44290,7 +45147,7 @@ function senderAudioUpdate(callbackUUID = false, videoSource = null) {
 			try {
 				var data = {};
 				data.UUID = callbackUUID;
-				data.audioOptions = listAudioSettingsPrep();
+				data.audioOptions = listAudioSettingsPrep(callbackUUID);
 				sendMediaDevices(data.UUID);
 				session.sendMessage(data, data.UUID);
 			} catch (e) { }
@@ -45414,25 +46271,15 @@ async function publishScreen2(constraints, audioList = [], audio = true, overrid
 	// webcam stream is used to generated an SDP
 	log("SCREEN SHARE SETUP - publishScreen2");
 
-	if (!navigator.mediaDevices.getDisplayMedia) {
-		setTimeout(function () {
-			if (iOS || iPad) {
-				warnUser("Sorry, but your iOS browser does not support screen-sharing.\n\nPlease see <a href='https://docs.vdo.ninja/guides/screen-share-your-iphone-ipad' target='_blank'>this guide</a> for an alternative method to do so.", false, false);
-			} else if (session.mobile) {
-				warnUser("Sorry, your browser does not support screen-sharing.\n\nThe <a href='https://docs.vdo.ninja/getting-started/native-mobile-app-versions#android-download-link' target='_blank'>Android native app</a> should support it though.", false, false);
-			} else {
-				warnUser("Sorry, your browser does not support screen-sharing.\n\nPlease use the desktop versions of Firefox or Chrome instead.");
-			}
-		}, 1);
+	if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+		warnScreenShareUnsupported();
 		return false;
 	}
-	if (navigator.userAgent.toLowerCase().indexOf(" electron/") > -1) {
-		if (!ElectronDesktopCapture) {
-			if (!(session.cleanOutput && session.cleanish == false)) {
-				warnUser("Enable Elevated Privileges to allow screen-sharing. (right click this window to see that option)");
-			}
-			return false;
+	if (isElectronCaptureApp && !ElectronDesktopCapture) {
+		if (!(session.cleanOutput && session.cleanish == false)) {
+			warnUser("Enable Elevated Privileges to allow screen-sharing. (right click this window to see that option)");
 		}
+		return false;
 	}
 
 	var streams = [];
@@ -45579,8 +46426,12 @@ async function publishScreen2(constraints, audioList = [], audio = true, overrid
 			notifyOfScreenShare();
 
 			try {
-				stream.getVideoTracks()[0].onended = function () {
-					toggleScreenShare();
+				var screenVideo = stream.getVideoTracks()[0];
+				screenVideo.vdoScreenShare = true;
+				screenVideo.onended = function () {
+					if (session.streamSrc && session.streamSrc.getTrackById(this.id)) {
+						stopPrimaryScreenShare();
+					}
 				};
 			} catch (e) {
 				log("No Video selected; screensharing?");
@@ -45642,6 +46493,7 @@ async function publishScreen2(constraints, audioList = [], audio = true, overrid
 
 			if (stream.getAudioTracks().length) {
 				screenShareAudioTrack = stream.getAudioTracks()[0];
+				screenShareAudioTrack.addEventListener("ended", primaryScreenAudioEnded);
 			}
 
 			log("adding tracks");
@@ -45935,15 +46787,24 @@ async function publishScreen2(constraints, audioList = [], audio = true, overrid
 			return true;
 		})
 		.catch(function (err) {
-			errorlog(err);
-			errorlog(err.name);
-			if (err.name == "NotAllowedError" || err.name == "PermissionDeniedError") {
+			var cancelled = electronScreenShareCancelled(err);
+			if (!cancelled) {
+				errorlog(err);
+				errorlog(err.name);
+			}
+			if ((cancelled || electronHostDisplayMedia) && streams) {
+				// Release microphones opened for this attempt before cancelling or retrying.
+				streams.forEach(function (mic) {
+					mic.getTracks().forEach(function (track) { track.stop(); });
+				});
+			}
+			if (cancelled || err.name == "NotAllowedError" || err.name == "PermissionDeniedError") {
 				// User Stopped it.  (is this next part needed??)
 				session.screenShareState = false;
 				pokeIframeAPI("screen-share-state", session.screenShareState, null, session.streamID);
 				notifyOfScreenShare();
 
-				if (macOS) {
+				if (macOS && !cancelled) {
 					warnUser(getTranslation("screen-permissions-denied"), false, false);
 				}
 				return false;
@@ -49140,7 +50001,19 @@ function toggleMixSource(targetUUID, sourceId, sourceType) {
 	}
 }
 
-function listAudioSettingsPrep() {
+function getDirectorAudioSettings(UUID, settings) {
+	if (!settings || settings.length < 2 || !session.pcs[UUID] || !session.pcs[UUID].requestedMicrophoneUpdates) { return settings; }
+	return settings.map(function (option) {
+		var track = session.streamSrc.getTrackById(option.deviceId);
+		// Keep shared processing and Refresh available while a selected mic reconnects.
+		if (track && track.vdoMicrophoneId && track.readyState === "ended") {
+			return Object.assign({}, option, { audioConstraints: {}, subGain: false });
+		}
+		return option;
+	});
+}
+
+function listAudioSettingsPrep(UUID = false) {
 	try {
 		var tracks = session.streamSrc.getAudioTracks();
 		if (!tracks.length) {
@@ -49189,6 +50062,9 @@ function listAudioSettingsPrep() {
 
 		if (track0.getSettings) {
 			trackSet.currentAudioConstraints = track0.getSettings();
+			if (!trackSet.currentAudioConstraints.deviceId && track0.vdoMicrophoneId) {
+				trackSet.currentAudioConstraints.deviceId = track0.vdoMicrophoneId;
+			}
 			if (!session.stereo) {
 				try {
 					delete trackSet.currentAudioConstraints.channelCount;
@@ -49266,7 +50142,7 @@ function listAudioSettingsPrep() {
 	}
 
 	pokeIframeAPI("listing-audio-settings", data);
-	return data;
+	return UUID ? getDirectorAudioSettings(UUID, data) : data;
 }
 
 function listVideoSettingsPrep() {
@@ -49735,6 +50611,7 @@ function setupClosedCaptions() {
 			if (Final_transcript.length > 0) {
 				log("FINAL:" + Final_transcript);
 				try {
+					if (session.sessionLogTranscript && session.director) appendDirectorTranscript(session.label || "Me", Final_transcript);
 					if (session.sessionLog && session.sessionLogTranscript) {
 						pushSessionLogEntry("transcript", session.label || "Me", Final_transcript);
 					}
@@ -49746,7 +50623,7 @@ function setupClosedCaptions() {
 					TranscriptionCounter += 1;
 					Final_transcript = "";
 					Interim_transcript = "";
-					pokeIframeAPI("transcription-text", Final_transcript);
+					pokeIframeAPI("transcription-text", data.transcript);
 				} catch (e) {
 					errorlog(e);
 				}
@@ -51507,6 +52384,29 @@ function drawAudioCompressorHistory(canvas, levels, now) {
 	ctx.stroke();
 }
 
+function addDirectorConstraintOptions(input, values, current) {
+	var hasBoolean = false;
+	for (var i = 0; i < values.length; i++) {
+		var value = values[i];
+		var label = value;
+		if (typeof value === "boolean") {
+			label = value ? "On" : "Off";
+			hasBoolean = true;
+		}
+		var option = new Option(label, value);
+		input.add(option);
+		if (current != null && (value == current || option.value === String(current))) {
+			option.selected = true;
+		}
+	}
+	if (current == null && hasBoolean) {
+		var unknown = new Option("Unknown", "", false, true);
+		unknown.disabled = true;
+		miniTranslate(unknown, "unknown", "Unknown");
+		input.add(unknown, 0);
+	}
+}
+
 function updateDirectorsAudio(dataN, UUID) {
 	var compressorModal = document.getElementById("audioCompressorModal");
 	if (compressorModal && compressorModal.dataset.UUID === UUID) {
@@ -51517,8 +52417,14 @@ function updateDirectorsAudio(dataN, UUID) {
 			compressorModal.update(dataN[0]);
 		}
 	}
-	var audioEle = document.createElement("div");
-	query("#container_" + UUID + " .advancedAudioSettings").innerHTML = "";
+	var audioEle = document.getElementById("remoteAudioSettings_" + UUID);
+	if (!audioEle) {
+		audioEle = document.createElement("div");
+		audioEle.id = "remoteAudioSettings_" + UUID;
+		query("#container_" + UUID + " .advancedAudioSettings").prepend(audioEle);
+	} else {
+		audioEle.textContent = "";
+	}
 
 	if (query('[data-action-type="advanced-audio-settings"][data--u-u-i-d="' + UUID + '"]').classList.contains("pressed")) {
 		query("#container_" + UUID + " .advancedAudioSettings").classList.remove("hidden");
@@ -51540,7 +52446,6 @@ function updateDirectorsAudio(dataN, UUID) {
 
 		query('[data-action-type="refresh-mic"][data--u-u-i-d="' + UUID + '"]').disabled = true;
 
-		query("#container_" + UUID + " .advancedAudioSettings").appendChild(audioEle);
 		return;
 	}
 
@@ -52071,6 +52976,7 @@ function updateDirectorsAudio(dataN, UUID) {
 					manualInput.min = data.audioConstraints[i].min;
 					manualInput.dataset.UUID = UUID;
 					manualInput.dataset.track = n;
+					manualInput.dataset.deviceId = data.deviceId;
 					manualInput.dataset.keyname = i;
 
 					if (i in data.currentAudioConstraints) {
@@ -52128,37 +53034,10 @@ function updateDirectorsAudio(dataN, UUID) {
 					label.innerText = capitalizeFirstLetter(i).replace(/([a-z])([A-Z])/g, "$1 $2") + ":";
 					label.style = "display:inline-block; padding:0;";
 					var input = document.createElement("select");
-					var c = document.createElement("option");
-
 					if (data.audioConstraints[i].length > 1) {
-						for (var opts in data.audioConstraints[i]) {
-							log(opts);
-							if (data.audioConstraints[i][opts] === false) {
-								var opt = new Option("Off", data.audioConstraints[i][opts]);
-							} else if (data.audioConstraints[i][opts] === true) {
-								var opt = new Option("On", data.audioConstraints[i][opts]);
-							} else {
-								var opt = new Option(data.audioConstraints[i][opts], data.audioConstraints[i][opts]);
-							}
-							input.options.add(opt);
-							if (i in data.currentAudioConstraints) {
-								if (data.audioConstraints[i][opts] == data.currentAudioConstraints[i]) {
-									opt.selected = "true";
-								}
-							}
-						}
-					} else if (i.toLowerCase() == "torch") {
-						var opt = new Option("Off", false);
-						input.options.add(opt);
-						opt = new Option("On", true);
-						input.options.add(opt);
-						try {
-							if (i in data.currentAudioConstraints) {
-								if (data.audioConstraints[i]["torch"] == true) {
-									opt.selected = "true";
-								}
-							}
-						} catch (e) { }
+						addDirectorConstraintOptions(input, data.audioConstraints[i], data.currentAudioConstraints && data.currentAudioConstraints[i]);
+					} else if (i.toLowerCase() === "torch") {
+						addDirectorConstraintOptions(input, [false, true], data.currentAudioConstraints && data.currentAudioConstraints[i]);
 					} else {
 						continue;
 					}
@@ -52191,18 +53070,7 @@ function updateDirectorsAudio(dataN, UUID) {
 					label.dataset.keyname = i;
 					label.dataset.track = n;
 					var input = document.createElement("select");
-					var c = document.createElement("option");
-
-					var opt = new Option("Off", false);
-					input.options.add(opt);
-					opt = new Option("On", true);
-					input.options.add(opt);
-
-					try {
-						if (data.audioConstraints[i] === true) {
-							opt.selected = "true";
-						}
-					} catch (e) { }
+					addDirectorConstraintOptions(input, [false, true], data.currentAudioConstraints && data.currentAudioConstraints[i]);
 
 					input.dataset.deviceId = data.deviceId;
 					input.id = "constraints_" + i + "_" + n + "_" + UUID;
@@ -52232,7 +53100,6 @@ function updateDirectorsAudio(dataN, UUID) {
 			var label = document.createElement("label");
 			var i = "Gain";
 			var div = document.createElement("div");
-			label.id = "label_" + i + "_" + n + "_" + UUID;
 			label.htmlFor = "constraints_" + i + "_" + n + "_" + UUID;
 
 			var input = document.createElement("input");
@@ -52254,8 +53121,9 @@ function updateDirectorsAudio(dataN, UUID) {
 			manualInput.id = "label_" + i + "_" + n + "_" + UUID;
 			manualInput.dataset.UUID = UUID;
 			manualInput.dataset.track = n;
+			manualInput.dataset.deviceId = data.deviceId;
 
-			input.dataset.track = data.deviceId;
+			input.dataset.deviceId = data.deviceId;
 			input.dataset.UUID = UUID;
 			input.id = "constraints_" + i + "_" + n + "_" + UUID;
 			input.style = "display:block; width:100%;";
@@ -52264,19 +53132,19 @@ function updateDirectorsAudio(dataN, UUID) {
 
 			manualInput.onchange = function (e) {
 				getById("constraints_" + e.target.dataset.keyname + "_" + e.target.dataset.track + "_" + e.target.dataset.UUID).value = parseFloat(e.target.value);
-				requestChangeSubGain(parseInt(e.target.value), e.target.dataset.UUID, e.target.dataset.track);
+				requestChangeSubGain(parseInt(e.target.value), e.target.dataset.UUID, e.target.dataset.deviceId);
 			};
 
 			input.onchange = function (e) {
 				getById("label_" + e.target.dataset.keyname + "_" + e.target.dataset.track + "_" + e.target.dataset.UUID).value = parseFloat(e.target.value);
-				requestChangeSubGain(parseInt(e.target.value), e.target.dataset.UUID, e.target.dataset.track);
+				requestChangeSubGain(parseInt(e.target.value), e.target.dataset.UUID, e.target.dataset.deviceId);
 			};
 
 			input.oninput = function (e) {
 				getById("label_" + e.target.dataset.keyname + "_" + e.target.dataset.track + "_" + e.target.dataset.UUID).value = parseFloat(e.target.value);
 				if (Date.now() - remoteSliderTimeout > 100) {
 					remoteSliderTimeout = Date.now();
-					requestChangeSubGain(parseInt(e.target.value), e.target.dataset.UUID, e.target.dataset.track);
+					requestChangeSubGain(parseInt(e.target.value), e.target.dataset.UUID, e.target.dataset.deviceId);
 				}
 			};
 
@@ -52286,7 +53154,13 @@ function updateDirectorsAudio(dataN, UUID) {
 			audioEle.appendChild(input);
 		}
 
-		query("#container_" + UUID + " .advancedAudioSettings").appendChild(audioEle);
+		if (data.currentAudioConstraints && data.currentAudioConstraints.deviceId && data.deviceId) {
+			for (var control of audioEle.querySelectorAll("[data-device-id]")) {
+				if (control.dataset.deviceId === data.deviceId) {
+					control.dataset.microphone = data.currentAudioConstraints.deviceId;
+				}
+			}
+		}
 	}
 
 	if (fixScrollReset) {
@@ -52384,6 +53258,7 @@ function appendDirectorVideoEffectControls(container, effects, UUID) {
 
 function updateDirectorsVideo(data, UUID) {
 	var videoEle = document.createElement("div");
+	var modeSelects = [];
 	if (data.trackLabel) {
 		var label = document.createElement("label");
 		label.innerText = data.trackLabel;
@@ -52398,12 +53273,9 @@ function updateDirectorsVideo(data, UUID) {
 			log(i);
 			log(data.cameraConstraints[i]);
 
-			if (i === "focusMode") {
-				continue; // I'll handle this with FocusDistance instead
-			} else if (i === "whiteBalanceMode") {
-				continue; // I'll handle this elsewhere
-			} else if (i === "exposureMode") {
-				continue; // I'll handle this elsewhere
+			const isCameraMode = i === "focusMode" || i === "whiteBalanceMode" || i === "exposureMode";
+			if (isCameraMode && !Array.isArray(data.cameraConstraints[i])) {
+				continue;
 			}
 
 			if (typeof data.cameraConstraints[i] === "object" && data.cameraConstraints[i] !== null && "max" in data.cameraConstraints[i] && "min" in data.cameraConstraints[i]) {
@@ -52651,37 +53523,10 @@ function updateDirectorsVideo(data, UUID) {
 				label.dataset.keyname = i;
 				label.dataset.UUID = UUID;
 				var input = document.createElement("select");
-				var c = document.createElement("option");
-
 				if (data.cameraConstraints[i].length > 1) {
-					for (var opts in data.cameraConstraints[i]) {
-						log(opts);
-						if (data.cameraConstraints[i][opts] === false) {
-							var opt = new Option("Off", data.cameraConstraints[i][opts]);
-						} else if (data.cameraConstraints[i][opts] === true) {
-							var opt = new Option("On", data.cameraConstraints[i][opts]);
-						} else {
-							var opt = new Option(data.cameraConstraints[i][opts], data.cameraConstraints[i][opts]);
-						}
-						input.options.add(opt);
-						if (i in data.currentCameraConstraints) {
-							if (data.cameraConstraints[i][opts] == data.currentCameraConstraints[i]) {
-								opt.selected = "true";
-							}
-						}
-					}
-				} else if (i.toLowerCase() == "torch") {
-					var opt = new Option("Off", false);
-					input.options.add(opt);
-					opt = new Option("On", true);
-					input.options.add(opt);
-					try {
-						if (i in data.currentCameraConstraints) {
-							if (data.cameraConstraints[i]["torch"] == true) {
-								opt.selected = "true";
-							}
-						}
-					} catch (e) { }
+					addDirectorConstraintOptions(input, data.cameraConstraints[i], data.currentCameraConstraints && data.currentCameraConstraints[i]);
+				} else if (i.toLowerCase() === "torch") {
+					addDirectorConstraintOptions(input, [false, true], data.currentCameraConstraints && data.currentCameraConstraints[i]);
 				} else {
 					continue;
 				}
@@ -52697,16 +53542,16 @@ function updateDirectorsVideo(data, UUID) {
 					this.dataset.chosen = this.value;
 					//getById("label_"+e.target.dataset.keyname+ "_" + e.target.dataset.UUID).innerText =e.target.dataset.keyname+": "+e.target.value;
 					//updateVideoConstraints(e.target.dataset.keyname, e.target.value);
-					if (CtrlPressed) {
-						requestVideoHack(e.target.dataset.keyname, e.target.value, e.target.dataset.UUID, true);
-					} else {
-						requestVideoHack(e.target.dataset.keyname, e.target.value, e.target.dataset.UUID, false);
-					}
+					requestVideoHack(e.target.dataset.keyname, e.target.value, e.target.dataset.UUID, isCameraMode || !!CtrlPressed);
 					log(e.target.dataset.keyname, e.target.value);
 				};
-				videoEle.appendChild(div);
 				div.appendChild(label);
 				div.appendChild(input);
+				if (isCameraMode) {
+					modeSelects.push(input);
+				} else {
+					videoEle.appendChild(div);
+				}
 			} else if (typeof data.cameraConstraints[i] === "boolean") {
 				var div = document.createElement("div");
 				var label = document.createElement("label");
@@ -52718,18 +53563,7 @@ function updateDirectorsVideo(data, UUID) {
 				label.dataset.keyname = i;
 				label.dataset.UUID = UUID;
 				var input = document.createElement("select");
-				var c = document.createElement("option");
-
-				var opt = new Option("Off", false);
-				input.options.add(opt);
-				opt = new Option("On", true);
-				input.options.add(opt);
-
-				try {
-					if (data.audioConstraints[i] === true) {
-						opt.selected = "true";
-					}
-				} catch (e) { }
+				addDirectorConstraintOptions(input, [false, true], data.currentCameraConstraints && data.currentCameraConstraints[i]);
 
 				input.id = "constraints_" + i + "_" + UUID;
 				input.className = "constraintCameraInput";
@@ -52755,6 +53589,12 @@ function updateDirectorsVideo(data, UUID) {
 			}
 		} catch (e) {
 			errorlog(e);
+		}
+	}
+	// Show a standalone mode only when its slider didn't supply an Auto checkbox.
+	for (var modeSelect of modeSelects) {
+		if (!videoEle.querySelector('input[type="checkbox"][data-keyname="' + modeSelect.dataset.keyname + '"]')) {
+			videoEle.appendChild(modeSelect.parentNode);
 		}
 	}
 	appendDirectorVideoEffectControls(videoEle, data.videoEffects, UUID);
@@ -53699,9 +54539,6 @@ function listAudioSettings() {
 function applyAudioHack(constraint, value = null, deviceid = "default", callbackUUID = false) {
 	if (value == parseFloat(value)) {
 		value = parseFloat(value);
-		if (constraint == "channelCount") {
-			session.audioInputChannels = value;
-		}
 		value = {
 			exact: value
 		};
@@ -53718,13 +54555,8 @@ function applyAudioHack(constraint, value = null, deviceid = "default", callback
 			return;
 		}
 
-		var track0 = tracks[0];
-		for (var ii = 0; ii < tracks.length; ii++) {
-			if (tracks[ii].id == deviceid) {
-				track0 = tracks[ii];
-				break;
-			}
-		}
+		var track0 = deviceid === "default" ? tracks[0] : session.streamSrc.getTrackById(deviceid);
+		if (!track0 || track0.kind !== "audio" || track0.readyState === "ended") { return; }
 
 		if (track0.getCapabilities) {
 			session.audioConstraints = track0.getCapabilities();
@@ -53757,13 +54589,29 @@ function applyAudioHack(constraint, value = null, deviceid = "default", callback
 	};
 	log("new constraints");
 	log(new_constraints);
-	activatedPreview = false;
-
-	enumerateDevices()
-		.then(gotDevices2)
-		.then(function () {
-			grabAudio("#audioSource3", null, new_constraints, callbackUUID, saveAudioResult, true);
-		});
+	var requestID = getAudioUserMediaRequestID;
+	enumerateDevices().then(function (devices) {
+		if (requestID !== getAudioUserMediaRequestID || !session.streamSrc || session.streamSrc.getTrackById(track0.id) !== track0 || track0.readyState === "ended") { return; }
+		var tracks = session.streamSrc.getAudioTracks();
+		var microphones = getRemoteMicrophoneTracks(devices, tracks);
+		if (microphones) {
+			var id = Object.keys(microphones).find(id => microphones[id] === track0);
+			if (!id) { return; }
+			new_constraints.audio.deviceId = id;
+			if (typeof value === "boolean" && ["echoCancellation", "autoGainControl", "noiseSuppression"].includes(constraint)) {
+				if (!track0.vdoMicrophoneSettings) { track0.vdoMicrophoneSettings = {}; }
+				track0.vdoMicrophoneSettings[constraint] = value;
+			}
+		} else if (tracks.length > 1 && !new_constraints.audio.deviceId) {
+			return;
+		}
+		if (constraint === "channelCount" && value && typeof value.exact === "number") {
+			session.audioInputChannels = value.exact;
+		}
+		activatedPreview = false;
+		gotDevices2(devices, microphones);
+		grabAudio("#audioSource3", null, new_constraints, callbackUUID, saveAudioResult, true, microphones);
+	});
 }
 
 // saveAudioResult is disabled but keeping structure for potential future use
@@ -56357,19 +57205,20 @@ async function shareWebsite(autostart = false, evt = false) {
 }
 
 function screenshareTypeDecider(sstype = 1) {
-	if (session.screenshareType) {
-		sstype = session.screenshareType;
-	}
+	return toggleScreenShareMode(session.screenshareType || sstype);
+}
+
+function toggleScreenShareMode(sstype) {
 	if (sstype == 1) {
-		toggleScreenShare();
+		return toggleScreenShare();
 	} else if (sstype == 2) {
-		createIframePopup();
+		return createIframePopup();
 	} else if (sstype == 3) {
-		createSecondStream();
+		return createSecondStream();
 	}
 }
 
-function createScreenShareURL(transparent = true) {
+function createScreenShareURL(transparent = true, roomid = session.roomid) {
 	// iframe.src =
 	if (session.screenShareElement) {
 		var iFrameID = session.streamID.substring(0, 12) + "_" + session.generateStreamID(5);
@@ -56517,10 +57366,22 @@ function createScreenShareURL(transparent = true) {
 		extras += "&screensharevideoonly&audiodevice=0";
 	}
 	// manual, since I don't want to use the auto-mixer.
-	return "?manual&screenshare&cb=0&nvb&nsb&autostart&view&room=" + session.roomid + "&push=" + iFrameID + extras;
+	return "?manual&screenshare&cb=0&nvb&nsb&autostart&view&room=" + roomid + "&push=" + iFrameID + extras;
 }
 
-function createIframePopup() {
+function usePrimaryScreenShareInQueue() {
+	return (session.queue && !session.transferred) || (session.screenShareState && !session.queue && session.transferred);
+}
+
+function createIframePopup(roomid = session.roomid) {
+	if (session.screenStream) {
+		return; // The secondary feed is using this preview.
+	}
+	if (session.screenShareElement && session.screenShareElement.tagName === "VIDEO") {
+		// Mode 3 keeps its preview after stopping. Mode 2 needs an iframe here.
+		session.screenShareElement.remove();
+		session.screenShareElement = false;
+	}
 	if (session.screenShareElement) {
 		postMessageIframe(session.screenShareElement, { close: true });
 		session.screenShareElement.parentNode.removeChild(session.screenShareElement);
@@ -56528,10 +57389,11 @@ function createIframePopup() {
 		updateMixer();
 		getById("screenshare2button").classList.remove("green");
 		getById("screenshare2button").ariaPressed = "false";
+		pokeAPI("screenShareActive", isLocalScreenShareActive());
 		return;
 	}
 
-	if ((session.queue && !session.transferred) || (session.screenShareState && !session.queue && session.transferred)) {
+	if (usePrimaryScreenShareInQueue()) {
 		// if (session.queue || session.transferred){
 		//getById("screenshare2button").classList.add("hidden");
 		//getById("screensharebutton").classList.remove("hidden");
@@ -56542,7 +57404,7 @@ function createIframePopup() {
 	//if (!session.iFramesAllowed){errorlog("Can't create iFRAME - security is tainted due to possible CSS injection");return;} // allow because we are doing &sstype=2; not anything else.
 	var iframe = document.createElement("iframe");
 	iframe.allow = "autoplay;camera;microphone;fullscreen;picture-in-picture;display-capture;midi;screen-wake-lock;"; // do not allow location
-	iframe.src = "./" + createScreenShareURL();
+	iframe.src = "./" + createScreenShareURL(true, roomid);
 	applyIframeSecurityAttributes(iframe);
 	iframe.style.width = "100%";
 	iframe.style.height = "100%";
@@ -56561,9 +57423,6 @@ function createIframePopup() {
 	}
 
 	updateMixer();
-
-	getById("screenshare2button").classList.add("green");
-	getById("screenshare2button").ariaPressed = "true";
 
 	return; // ignore the rest.
 }
@@ -57044,7 +57903,7 @@ function generateQRPageCallback(hash) {
 			title = title.replace(/[\W]+/g, "_").replace(/_+/g, "_"); // but not what others might get. TODO: allow for non-alphanumeric characters; santitize, then URL encode instead,
 			title = "&label=" + title;
 		}
-		var sid = session.generateStreamID();
+		var sid = session.generateStreamID(8);
 
 		var viewstr = "";
 		var sendstr = "";
@@ -57555,7 +58414,16 @@ function pauseVideo(videoEle, update = true) {
 			copyFunction(taskItemInContext.href);
 		} else if (link.getAttribute("data-action") === "Mirror") {
 			if (taskItemInContext.id == "videosource" || taskItemInContext.id == "previewWebcam") {
-				session.mirrored = session.mirrored ? 0 : 1;
+				// 0 and 2 are the forced &mirror states and are kept as a pair, so a second click always restores the start.
+				if (session.mirrored === 0) {
+					session.mirrored = 2;
+				} else if (session.mirrored == 2) {
+					session.mirrored = 0;
+				} else if (session.mirrored) {
+					session.mirrored = false;
+				} else {
+					session.mirrored = 1;
+				}
 				applyMirror(session.mirrorExclude);
 				log("session.mirrored");
 			} else {
@@ -58989,7 +59857,6 @@ function getColorFromName(str, colorseed = false, totalcolors = false) {
 }
 
 function updateClosedCaptions(msg, label, UUID) {
-
 	if (!session.rpcs[UUID].color && session.ccColored) {
 		session.rpcs[UUID].color = getColorFromName(UUID);
 	}
@@ -61355,6 +62222,91 @@ var sessionLogData = [];
 var sessionLogStartTime = 0;
 var sessionLogDownloaded = false;
 
+var directorTranscript = null;
+var transcriptRetention = 48 * 60 * 60 * 1000;
+
+function directorTranscriptScope() {
+	if (!session.sessionLogTranscript || session.taintedSession === true || !session.roomid || !session.director || session.directorState !== true || (session.directorUUID && session.directorUUID !== session.UUID)) {
+		return false;
+	}
+	return JSON.stringify([session.realRoomId || session.roomid, session.password, session.salt, session.mainDirectorPassword || session.token || "", session.wss, (session.authUser && session.authUser.userId) || session.authToken || ""]);
+}
+
+function showDirectorTranscriptButton() {
+	var state = directorTranscript;
+	var show = state && state.scope === directorTranscriptScope() && !session.cleanOutput && !session.cleanDirector && !session.cleanViewer &&
+		state.updated > Date.now() - transcriptRetention && (state.lines.length || state.saved.length);
+	getById("saveTranscriptButton").classList.toggle("hidden", !show);
+}
+
+function setTranscriptExpiry(state) {
+	clearTimeout(state.timer);
+	if (state.updated) {
+		state.timer = setTimeout(function () {
+			if (directorTranscript === state) {
+				syncDirectorTranscript();
+			}
+		}, Math.max(0, state.updated + transcriptRetention - Date.now()));
+	}
+}
+
+function closeDirectorTranscript(state) {
+	directorTranscript = null;
+	clearTimeout(state.timer);
+	if (state.pagehide) window.removeEventListener("pagehide", state.pagehide);
+	try { sessionStorage.removeItem("vdoTranscriptRun"); } catch (e) { }
+	if (state.db) finishTranscriptRecovery(state);
+	if (state.release) state.release();
+	showDirectorTranscriptButton();
+}
+
+function syncDirectorTranscript() {
+	var scope = directorTranscriptScope();
+	var state = directorTranscript;
+	if (state && (state.scope !== scope || (state.updated && Date.now() - state.updated >= transcriptRetention))) {
+		closeDirectorTranscript(state);
+		state = null;
+	}
+	if (scope && !state) {
+		state = { scope: scope, saved: [], lines: [], started: 0, updated: 0 };
+		directorTranscript = state;
+		state.ready = loadScript("./transcript-recovery.js?v=1").then(function () {
+			if (directorTranscript === state) return restoreDirectorTranscript(state);
+		}).catch(warnlog);
+	}
+	showDirectorTranscriptButton();
+	return state;
+}
+
+function appendDirectorTranscript(source, content) {
+	var state = syncDirectorTranscript();
+	if (!state || !content) return;
+	var now = Date.now();
+	if (state.preview) {
+		state.saved = [];
+		state.started = 0;
+		state.preview = false;
+	}
+	if (!state.started) state.started = now;
+	var entry = { at: now, source: source, content: content };
+	state.updated = now;
+	state.lines.push(entry);
+	if (state.db) storeTranscriptLines(state, [entry], state.saved.length + state.lines.length - 1);
+	setTranscriptExpiry(state);
+	showDirectorTranscriptButton();
+}
+
+async function saveDirectorTranscript() {
+	var state = syncDirectorTranscript();
+	if (!state || session.cleanDirector || session.cleanViewer || session.cleanOutput) return;
+	await state.ready;
+	if (directorTranscript !== state || state.scope !== directorTranscriptScope() || state.updated <= Date.now() - transcriptRetention) return;
+	var rows = state.saved.concat(state.lines).map(function (entry) {
+		return { type: "transcript", time: (entry.at - state.started) / 1000, source: entry.source, content: entry.content };
+	});
+	if (rows.length) downloadSessionRows(rows, "vdo-ninja-transcript-");
+}
+
 function pushSessionLogEntry(type, source, content) {
 	if (!session.sessionLog) { return; }
 	if (!sessionLogStartTime) {
@@ -61422,10 +62374,13 @@ function downloadSessionLog() {
 	if (!sessionLogData.length) { return; }
 	if (sessionLogDownloaded) { return; }
 	sessionLogDownloaded = true;
+	downloadSessionRows(sessionLogData, "vdo-ninja-session-log-");
+}
 
+function downloadSessionRows(rows, prefix) {
 	var csv = "index,time_seconds,timecode,type,source,content\n";
-	for (var i = 0; i < sessionLogData.length; i++) {
-		var entry = sessionLogData[i];
+	for (var i = 0; i < rows.length; i++) {
+		var entry = rows[i];
 		var timecode = formatSessionLogTimecode(entry.time);
 		var content = (entry.content || "").replace(/"/g, '""');
 		var source = (entry.source || "").replace(/"/g, '""');
@@ -61433,7 +62388,7 @@ function downloadSessionLog() {
 	}
 
 	var timestamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-	var filename = "vdo-ninja-session-log-" + (session.roomid || session.streamID || "local") + "-" + timestamp + ".csv";
+	var filename = prefix + (session.roomid || session.streamID || "local") + "-" + timestamp + ".csv";
 
 	try {
 		var blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
@@ -62459,14 +63414,17 @@ async function recordLocalVideo(action = null, configureRecording = false, remot
 			recorder.segmentDone = Promise.resolve(recorder.captureDone).then(function () {
 				return recorder.dataQueue;
 			}).then(async function () {
-				// Begin the next capture before a large Blob/download is finalized.
-				// The old writer is retained here; subsequent data goes to the new one.
-				if (nextSegment && !recorder.closing) {
-					await recorder.setupWriter();
-					if (!recorder.closing) recorder.startCapture();
+				try {
+					// Begin the next capture before a large Blob/download is finalized.
+					if (nextSegment && !recorder.closing) {
+						await recorder.setupWriter();
+						if (!recorder.closing) recorder.startCapture();
+					}
+				} finally {
+					// Finalize the completed segment even if the next one fails to start.
+					await writer.close();
+					await pipe;
 				}
-				await writer.close();
-				await pipe;
 			});
 			return recorder.segmentDone;
 		};
@@ -66747,7 +67705,7 @@ function recordLongpipeRecoverableError(event) {
 function clearLongpipeMonitoring(pipeline) {
 	if (!pipeline) return;
 	if (pipeline.vdoStartupTimer) {
-		clearTimeout(pipeline.vdoStartupTimer);
+		clearInterval(pipeline.vdoStartupTimer);
 		pipeline.vdoStartupTimer = false;
 	}
 	if (pipeline.vdoHealthTimer) {
@@ -66852,11 +67810,22 @@ function armLongpipePipeline(pipeline) {
 	try {
 		outputTrack.addEventListener("ended", pipeline.vdoTrackEndedHandler);
 	} catch (e) {}
-	pipeline.vdoStartupTimer = setTimeout(function () {
-		if (session.longpipe === pipeline && !pipeline.readyForPublish) {
+	// Count only intervals where the source could deliver its first frame.
+	var startupRemaining = LONGPIPE_STARTUP_TIMEOUT_MS;
+	var wasFlowing = longpipeSourceCanFlow();
+	pipeline.vdoStartupTimer = setInterval(function () {
+		if (session.longpipe !== pipeline || pipeline.readyForPublish) return;
+		var flowing = longpipeSourceCanFlow();
+		if (flowing && wasFlowing) {
+			startupRemaining -= LONGPIPE_HEALTH_INTERVAL_MS;
+		} else {
+			startupRemaining = LONGPIPE_STARTUP_TIMEOUT_MS;
+		}
+		wasFlowing = flowing;
+		if (startupRemaining <= 0) {
 			disableLongpipe(createLongpipeError("LongPipe startup timed out", "command-timeout", "worker"));
 		}
-	}, LONGPIPE_STARTUP_TIMEOUT_MS);
+	}, LONGPIPE_HEALTH_INTERVAL_MS);
 	if (!pipeline.ready || typeof pipeline.ready.then !== "function") {
 		throw createLongpipeError("LongPipe did not provide a readiness promise", "bootstrap-failed", "worker");
 	}
@@ -66865,7 +67834,7 @@ function armLongpipePipeline(pipeline) {
 	Promise.resolve(pipeline.ready).then(function () {
 		if (session.longpipe !== pipeline) return;
 		if (pipeline.vdoStartupTimer) {
-			clearTimeout(pipeline.vdoStartupTimer);
+			clearInterval(pipeline.vdoStartupTimer);
 			pipeline.vdoStartupTimer = false;
 		}
 		pipeline.readyForPublish = true;
@@ -67019,7 +67988,7 @@ function clearLongpipeRecordingBridge() {
 
 function startLongpipeRecordingBridge() {
 	var preview = session.videoElement;
-	if (!preview || !preview.recording || !preview.srcObject || session.videoMuted || session.longpipe) return false;
+	if (!preview || !preview.recording || !preview.srcObject || session.longpipe) return false;
 	var recordedTrack = preview.srcObject.getVideoTracks()[0];
 	var sourceTrack = session.streamSrc && session.streamSrc.getVideoTracks()[0];
 	var canvas = recordedTrack && (recordedTrack.canvas || recordedTrack.vdoEffectsCanvas);
@@ -67092,7 +68061,7 @@ async function loadLongpipe() {
 			return;
 		}
 		updateLongpipeStats("loaded");
-		if (longpipeHandlesEffect(session.effect) && !session.videoMuted && !startLongpipeRecordingBridge()) {
+		if (longpipeHandlesEffect(session.effect) && (!session.videoMuted || keepSegmentationOnMute()) && !startLongpipeRecordingBridge()) {
 			updateRenderOutpipe();
 		}
 		return EffectsPipeline;
@@ -69978,8 +70947,12 @@ async function whipOutScreen() {
 
 function whipClient() {
 	// publish to whip.vdo.ninja with obs, to use.  experimental
-	if (!session.whipView) {
-		return;
+	var relayKey = session.whipView;
+	var localStreamID = relayKey;
+	if (!isValidStreamID(relayKey)) {
+		// Hyphens are allowed in relay keys. Keep a separate ID for this viewer.
+		if (typeof relayKey !== "string" || relayKey.indexOf("-") === -1 || /[^A-Za-z0-9_:-]/.test(relayKey)) return;
+		localStreamID = session.generateStreamID(16);
 	}
 	warnlog("WHIP Client started");
 
@@ -70100,7 +71073,7 @@ function whipClient() {
 			failedCount = 0;
 			try {
 				var settings = {};
-				socket.send(JSON.stringify({ join: session.whipView }));
+				socket.send(JSON.stringify({ join: relayKey }));
 			} catch (e) {
 				connecting = setTimeout(function () {
 					connect();
@@ -70112,6 +71085,8 @@ function whipClient() {
 			if (event.data) {
 				var data = JSON.parse(event.data);
 
+				if (!data || data.streamID !== relayKey) return;
+				data.streamID = localStreamID;
 				if (!validateIncomingStreamIDs(data)) return;
 				if ("sdp" in data) {
 					// Build a trickle callback if the OBS publisher supports reverse trickle ICE.
@@ -70119,10 +71094,9 @@ function whipClient() {
 					// cutting the POST round-trip from ~2s down to ~50ms.
 					var sendTrickle = null;
 					if (data.tricklePatchSupported) {
-						var trickleStreamID = data.streamID;
 						sendTrickle = function(candidate) {
 							if (candidate === null) {
-								try { socket.send(JSON.stringify({ type: "end-of-candidates", streamID: trickleStreamID })); } catch(e) {}
+								try { socket.send(JSON.stringify({ type: "end-of-candidates", streamID: relayKey })); } catch(e) {}
 							} else {
 								try {
 									socket.send(JSON.stringify({
@@ -70133,7 +71107,7 @@ function whipClient() {
 											sdpMLineIndex: candidate.sdpMLineIndex,
 											usernameFragment: candidate.usernameFragment
 										},
-										streamID: trickleStreamID
+										streamID: relayKey
 									}));
 								} catch(e) {}
 							}
@@ -73625,6 +74599,8 @@ async function targetGuest(target, action, value = null, value2 = null) {
 		rotateData.remote = session.remote;
 		rotateData = await session.encodeRemote(rotateData);
 		return !!session.sendRequest(rotateData, uuid);
+	} else if (action === "screenshare") {
+		return false; // Only the local publisher can share its screen.
 	} else if (Commands[action]) {
 		try {
 			return Commands[action](value, target);
@@ -73769,6 +74745,73 @@ function setupCommands() {
 		toggleScreenShare();
 		return session.screenShareState;
 	};
+	var screenShareRequestPending = false;
+	commands.screenshare = function (value = null) {
+		if (!session.seeding || session.taintedSession || screenShareRequestPending) {
+			return false;
+		}
+		var mode = value;
+		if (mode === null || mode === "auto") {
+			mode = session.screenshareType;
+			if (!mode) {
+				// Use the button selected by the current publisher or director UI.
+				if (!getById("screenshare3button").classList.contains("hidden")) {
+					mode = 3;
+				} else if (!getById("screenshare2button").classList.contains("hidden")) {
+					mode = 2;
+				} else if (!getById("screensharebutton").classList.contains("hidden") || session.screenshare) {
+					mode = 1;
+				} else {
+					mode = (session.director ? session.broadcast !== null : session.roomid) ? 3 : 1;
+				}
+			}
+		}
+		if ([1, 2, 3, "1", "2", "3"].indexOf(mode) === -1) {
+			return false;
+		}
+		mode = Number(mode);
+		var iframeShare = session.screenShareElement && session.screenShareElement.tagName === "IFRAME";
+		if ((mode === 2 && session.screenStream) || (mode === 3 && iframeShare)) {
+			return false;
+		}
+		if (mode === 2) {
+			if (iframeShare || !usePrimaryScreenShareInQueue()) {
+				// Standalone publishers have no room. Never publish to a room named "false" by default.
+				createIframePopup(session.roomid || "");
+				return true;
+			}
+			// The toolbar uses the primary feed in the queue. An explicit 2 must keep the camera.
+			if (value !== null && value !== "auto") {
+				return false;
+			}
+			mode = 1;
+		}
+		var stopping = mode === 1 ? hasPrimaryScreenShare() || (session.screenShareState && !session.screenStream) : session.screenStream;
+		if (!stopping && (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia)) {
+			return false;
+		}
+		// Acknowledge the request before the relay times out waiting for the user's picker.
+		screenShareRequestPending = true;
+		async function share() {
+			try {
+				if (!stopping && !ElectronDesktopCapture && (!navigator.userActivation || !navigator.userActivation.isActive || !document.hasFocus())) {
+					if (!await confirmAlt(getTranslation("select-screen-to-share"))) {
+						return;
+					}
+					if (!session.seeding || session.taintedSession || (mode === 1 ? hasPrimaryScreenShare() : session.screenStream)) {
+						return;
+					}
+				}
+				await toggleScreenShareMode(mode);
+			} catch (e) {
+				errorlog(e);
+			} finally {
+				screenShareRequestPending = false;
+			}
+		}
+		share();
+		return true;
+	};
 	commands.chat = function (value = null, value2 = null) {
 		toggleChat(value);
 		return session.chat;
@@ -73899,7 +74942,11 @@ function setupCommands() {
 	};
 
 	commands.getDetails = function (value = null, value2 = null) {
-		return getDetailedState(value);
+		var details = getDetailedState(value);
+		if ((!value || value === session.streamID) && details[session.streamID]) {
+			details[session.streamID].screenShareActive = isLocalScreenShareActive();
+		}
+		return details;
 	};
 
 	commands.getStats = function (value = null, value2 = null) {
@@ -76230,8 +77277,17 @@ var screenshareTracks = {};
 var firsttime = true;
 async function createSecondStream() {
 	////////////////////////////  &sstype=3 ?
-	if (session.screenShareState == false) {
+	if (session.screenShareElement && session.screenShareElement.tagName === "IFRAME") {
+		return; // Mode 2 is using the secondary feed.
+	}
+	if (!session.screenStream) {
 		// adding a screen
+		if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+			if (!session.cleanOutput) {
+				warnScreenShareUnsupported();
+			}
+			return false;
+		}
 
 		var video = {};
 
@@ -76416,19 +77472,17 @@ async function createSecondStream() {
 			constraints.video = true;
 		}
 
-		if (navigator.userAgent.toLowerCase().indexOf(" electron/") > -1) {
-			if (!ElectronDesktopCapture) {
-				if (!session.cleanOutput) {
-					warnUser("Enable Elevated Privileges to allow screen-sharing. (right click this window to see that option)");
-				}
-				return false;
+		if (isElectronCaptureApp && !ElectronDesktopCapture) {
+			if (!session.cleanOutput) {
+				warnUser("Enable Elevated Privileges to allow screen-sharing. (right click this window to see that option)");
 			}
+			return false;
 		}
 
 		log("sstype3 screen share");
 		log(constraints);
 
-		navigator.mediaDevices
+		return navigator.mediaDevices
 			.getDisplayMedia(constraints)
 			.then(async function (stream) {
 				try {
@@ -76453,19 +77507,26 @@ async function createSecondStream() {
 					errorlog(e);
 				}
 
+				if (session.screenStream || (session.screenShareElement && session.screenShareElement.tagName === "IFRAME") || !session.pcs || session.taintedSession === true) {
+					stream.getTracks().forEach(function (track) { track.stop(); });
+					return;
+				}
 				session.screenShareState = true;
 				session.screenStream = stream;
 				if (session.whipPublishScreen && session.whipOutputScreen) {
 					whipOutScreen();
 				}
 				pokeIframeAPI("screen-share-state", session.screenShareState, null, session.streamID);
+				pokeAPI("screenShareActive", true);
 
 				//if (!session.screenVideoElement){
 				//	session.screenVideoElement = createVideoElement()
 				//}
 				try {
 					stream.getVideoTracks()[0].onended = function () {
-						stopSecondScreenshare();
+						if (session.screenStream === stream) {
+							stopSecondScreenshare();
+						}
 					};
 				} catch (e) {
 					log("No Video selected; screensharing?");
@@ -76489,7 +77550,8 @@ async function createSecondStream() {
 							session.sendMessage(msg, peerUUID);
 						}
 					}
-				} else if (!session.screenShareElement) {
+				}
+				if (!session.screenShareElement) {
 					session.screenShareElement = createVideoElement();
 					session.screenShareElement.muted = true;
 					session.screenShareElement.autoplay = true;
@@ -76511,7 +77573,9 @@ async function createSecondStream() {
 					if (!session.cleanOutput) {
 						session.screenShareElement.classList.add("task"); // this adds the right-click menu
 					}
-					createDirectorScreenshareOnlyBox();
+					if (!document.getElementById("container_screen_director")) {
+						createDirectorScreenshareOnlyBox();
+					}
 
 					if (document.getElementById("videoScreenContainer_director")) {
 						getById("videoScreenContainer_director").appendChild(session.screenShareElement);
@@ -76602,7 +77666,7 @@ async function createSecondStream() {
 				session.screenShareElement.srcObject = session.screenStream;
 
 				getById("screensharebutton").classList.add("green");
-				getById("screensharebutton").ariaPressed = "true";
+				getById("screensharebutton").setAttribute("aria-pressed", "true");
 				getById("screensharebutton").title = getTranslation("stop-screen-sharing");
 
 				getById("screenshare2button").classList.add("green");
@@ -76689,6 +77753,9 @@ function recordLocalScreenStopRecord() {
 function stopSecondScreenshare() {
 	var msg = {};
 	msg.screenStopped = true;
+	if (session.notifyScreenShare && hasPrimaryScreenShare()) {
+		msg.primaryScreenShareActive = true;
+	}
 	for (var peerUUID in session.pcs) {
 		msg.UUID = peerUUID;
 		if (session.pcs[peerUUID].session) {
@@ -76752,8 +77819,9 @@ function stopSecondScreenshare() {
 	}
 
 	session.screenStream = false;
-	session.screenShareState = false;
+	session.screenShareState = hasPrimaryScreenShare();
 	pokeIframeAPI("screen-share-state", session.screenShareState, null, session.streamID);
+	pokeAPI("screenShareActive", isLocalScreenShareActive());
 
 	if (session.whipOutScreen) {
 		try {
@@ -76770,9 +77838,11 @@ function stopSecondScreenshare() {
 		session.whipoutScreenSettings.started = false;
 	}
 
-	getById("screensharebutton").classList.remove("green");
-	getById("screensharebutton").ariaPressed = "false";
-	getById("screensharebutton").title = getTranslation("share-a-screen");
+	if (!session.screenShareState) {
+		getById("screensharebutton").classList.remove("green");
+		getById("screensharebutton").setAttribute("aria-pressed", "false");
+		getById("screensharebutton").title = getTranslation("share-a-screen");
+	}
 
 	getById("screenshare2button").classList.remove("green");
 	getById("screenshare2button").ariaPressed = "false";
